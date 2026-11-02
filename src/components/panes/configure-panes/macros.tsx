@@ -53,7 +53,7 @@ const MacroNumber = styled.span`
 
 // Same style as the M0 text: font, size and colour come from the row
 const MacroName = styled.span`
-  max-width: 110px;
+  max-width: 170px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -72,7 +72,7 @@ const PencilButton = styled.button`
 `;
 
 const NameInput = styled.input`
-  width: 110px;
+  width: 170px;
   box-sizing: border-box;
   padding: 0 4px;
   font: inherit;

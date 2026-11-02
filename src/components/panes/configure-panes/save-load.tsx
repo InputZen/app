@@ -22,6 +22,7 @@ import {
   getSelectedConnectedDevice,
   getSelectedKeyboardAPI,
 } from 'src/store/devicesSlice';
+import {getViaExtraCaps, saveLayerChanges} from 'src/store/viaExtraSlice';
 import {getExpressions, saveMacros} from 'src/store/macrosSlice';
 import {useTranslation} from 'react-i18next';
 import {getSelectedDefinitionName} from 'src/store/definitionNameSlice';
@@ -56,6 +57,7 @@ export const Pane: FC = () => {
   const selectedDefinitionName = useAppSelector(getSelectedDefinitionName);
   const selectedDevice = useAppSelector(getSelectedConnectedDevice);
   const api = useAppSelector(getSelectedKeyboardAPI);
+  const viaExtraCaps = useAppSelector(getViaExtraCaps);
   const rawLayers = useAppSelector(getSelectedRawLayers);
   const macros = useAppSelector((state) => state.macros);
   const expressions = useAppSelector(getExpressions);
@@ -182,9 +184,25 @@ export const Pane: FC = () => {
         return;
       }
 
+      // A file with more layers than the keyboard has: the keyboard must be able to add them
+      const extraLayers = saveFile.layers.length - rawLayers.length;
+      if (
+        extraLayers > 0 &&
+        (!viaExtraCaps?.hasLayerEditing ||
+          saveFile.layers.length > viaExtraCaps.layerMax)
+      ) {
+        setErrorMessage(
+          t(
+            'Could not import layout: the file has {{count}} layers, more than this keyboard can have.',
+            {count: saveFile.layers.length},
+          ),
+        );
+        return;
+      }
+
       if (
         saveFile.layers.findIndex(
-          (layer, idx) => layer.length !== rawLayers[idx].keymap.length,
+          (layer) => layer.length !== rawLayers[0].keymap.length,
         ) > -1
       ) {
         setErrorMessage(
@@ -212,8 +230,33 @@ export const Pane: FC = () => {
         ),
       );
 
+      if (extraLayers > 0) {
+        // Add the missing layers, write the keymap into them, then save the new layer count
+        try {
+          for (let i = 0; i < extraLayers; i++) {
+            await api.addViaExtraLayer();
+          }
+        } catch (e) {
+          setErrorMessage(
+            t('Could not add layers to the keyboard. Please try again.'),
+          );
+          return;
+        }
+      }
+
       // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
       await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
+
+      if (extraLayers > 0) {
+        try {
+          await dispatch(saveLayerChanges());
+        } catch (e) {
+          setErrorMessage(
+            t('Could not save the new layers to the keyboard. Please try again.'),
+          );
+          return;
+        }
+      }
 
       if (saveFile.encoders) {
         await Promise.all(

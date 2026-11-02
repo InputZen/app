@@ -12,11 +12,15 @@ export const ViaExtraOp = {
   GET_LAYER_ICON: 0x20,
   SET_LAYER_ICON: 0x21,
   SAVE: 0x30,
+  CANCEL: 0x31,
   GET_STATE: 0x41,
   GET_SETTING: 0x50,
   SET_SETTING: 0x51,
   GET_MACRO_NAME: 0x60,
   SET_MACRO_NAME: 0x61,
+  GET_LAYER_COUNT: 0x70,
+  ADD_LAYER: 0x71,
+  REMOVE_LAYER: 0x72,
 } as const;
 
 // Device settings (PROTOCOL.md section 4a). Values are unsigned 16-bit, big-endian.
@@ -43,6 +47,7 @@ const FEATURE_ICONS = 0x02;
 const FEATURE_STATE = 0x04;
 const FEATURE_SETTINGS = 0x10;
 const FEATURE_MACRO_NAMES = 0x20;
+const FEATURE_LAYER_EDIT = 0x40;
 
 // Built-in layer names of the BuildBox firmware (PROTOCOL.md, Appendix B).
 // The protocol does not say whether a name is custom, so the UI compares the
@@ -59,6 +64,9 @@ export type ViaExtraCaps = {
   hasState: boolean;
   hasSettings: boolean;
   hasMacroNames: boolean;
+  // layers can be added and removed (staged until SAVE), up to layerMax
+  hasLayerEditing: boolean;
+  layerMax: number;
   layerCount: number;
   nameLen: number;
   iconCount: number;
@@ -88,8 +96,11 @@ export const parseCaps = (data: number[]): ViaExtraCaps => {
     iconCount,
     macroCount,
     macroNameLen,
+    layerMax,
   ] = data;
   const hasMacroNames = (features & FEATURE_MACRO_NAMES) !== 0;
+  const hasLayerEditing =
+    (features & FEATURE_LAYER_EDIT) !== 0 && layerMax !== undefined;
   return {
     firmwareVersion,
     hasNames: (features & FEATURE_NAMES) !== 0,
@@ -97,6 +108,9 @@ export const parseCaps = (data: number[]): ViaExtraCaps => {
     hasState: (features & FEATURE_STATE) !== 0,
     hasSettings: (features & FEATURE_SETTINGS) !== 0,
     hasMacroNames,
+    hasLayerEditing,
+    // byte 11 only means something when the keyboard advertises layer editing
+    layerMax: hasLayerEditing ? layerMax : 0,
     layerCount,
     nameLen: Math.min(nameLen, VIA_EXTRA_NAME_FIELD_LEN),
     iconCount,

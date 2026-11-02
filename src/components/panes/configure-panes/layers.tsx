@@ -2,7 +2,13 @@ import {FC, useEffect, useRef, useState} from 'react';
 import styled from 'styled-components';
 import {useTranslation} from 'react-i18next';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
-import {faArrowsRotate, faPen, faXmark} from '@fortawesome/free-solid-svg-icons';
+import {
+  faArrowsRotate,
+  faPen,
+  faPlus,
+  faTrash,
+  faXmark,
+} from '@fortawesome/free-solid-svg-icons';
 import {title, component} from '../../icons/layers';
 import {ControlRow, Detail, Label, SpanOverflowCell} from '../grid';
 import {CenterPane} from '../pane';
@@ -12,13 +18,18 @@ import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
 import {getNumberOfLayers} from 'src/store/keymapSlice';
 import {
+  addLayer,
+  cancelLayerChanges,
   changeLayerIcon,
   getViaExtraActiveLayer,
   getViaExtraCaps,
   getViaExtraLayerIcons,
   getViaExtraLayerNames,
+  getViaExtraLayersPending,
+  removeLayer,
   renameLayer,
   resetLayer,
+  saveLayerChanges,
 } from 'src/store/viaExtraSlice';
 import {BUILTIN_LAYER_NAMES, sanitizeName} from 'src/utils/via-extra';
 import {loadLayerNames, saveLayerNames} from 'src/utils/layer-names';
@@ -91,7 +102,19 @@ const ActiveBadge = styled.span`
   border-radius: 10px;
 `;
 
+// Fixed columns: edit name | edit icon | restore default | remove, so each
+// button sits in the same place on every row (the remove slot stays empty on layer 0)
 const Buttons = styled(Detail)`
+  display: grid;
+  grid-template-columns: 32px 84px 32px 32px;
+  column-gap: 6px;
+  align-items: center;
+`;
+
+// Save and cancel while the name is edited: use the whole width
+const EditingButtons = styled.span`
+  grid-column: 1 / -1;
+  display: flex;
   column-gap: 6px;
 `;
 
@@ -109,6 +132,29 @@ const CompactButton = styled(AccentButton)`
   line-height: 30px;
   padding: 0 10px;
   font-size: 16px;
+`;
+
+// Right of the remove button, outside the row, on the same line
+const RemoveBox = styled.span`
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  padding: 0 8px;
+  white-space: nowrap;
+  font-size: 16px;
+  line-height: 40px;
+  color: var(--color_label-highlighted);
+  border: 1px solid var(--color_accent);
+  border-radius: 4px;
+`;
+
+const FullWidthButton = styled(CompactButton)`
+  width: 100%;
 `;
 
 const SquareButton = styled(CompactButton)`
@@ -189,6 +235,12 @@ type LayerRowProps = {
   onChangeIcon: (icon: number) => Promise<void>;
   // restore the built-in name and the default icon
   onReset: () => Promise<void>;
+  // set when layers can be removed (not for layer 0)
+  onRemove?: () => void;
+  // the remove button was clicked: show the warning with Remove / Cancel
+  confirmRemove: boolean;
+  onConfirmRemove: () => void;
+  onCancelRemove: () => void;
 };
 
 const LayerRow: FC<LayerRowProps> = ({
@@ -203,6 +255,10 @@ const LayerRow: FC<LayerRowProps> = ({
   onRename,
   onChangeIcon,
   onReset,
+  onRemove,
+  confirmRemove,
+  onConfirmRemove,
+  onCancelRemove,
 }) => {
   const {t} = useTranslation();
   const [editing, setEditing] = useState(false);
@@ -210,29 +266,6 @@ const LayerRow: FC<LayerRowProps> = ({
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState('');
   const pickerRef = useRef<HTMLSpanElement>(null);
-
-  // Close the icon panel on an outside click or Escape, like the color picker
-  useEffect(() => {
-    if (!picking) {
-      return;
-    }
-    const onMouseDown = (e: MouseEvent) => {
-      if (!pickerRef.current?.contains(e.target as Node)) {
-        setPicking(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPicking(false);
-      }
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [picking]);
 
   const startEdit = () => {
     setPicking(false);
@@ -282,7 +315,9 @@ const LayerRow: FC<LayerRowProps> = ({
   const iconsDisabled = icon === undefined || !editable;
   // keyboard names: custom unless it equals the built-in name of this layer
   const isCustomName = onKeyboard
-    ? !!name && name !== BUILTIN_LAYER_NAMES[index]
+    ? !!name &&
+      name !== BUILTIN_LAYER_NAMES[index] &&
+      name !== `${t('Layer')} ${index}`
     : !!name;
 
   return (
@@ -332,7 +367,7 @@ const LayerRow: FC<LayerRowProps> = ({
       </Label>
       <Buttons>
         {editing ? (
-          <>
+          <EditingButtons>
             <CompactButton disabled={saving} onClick={commit}>
               {t('Save')}
             </CompactButton>
@@ -343,7 +378,7 @@ const LayerRow: FC<LayerRowProps> = ({
             >
               <FontAwesomeIcon icon={faXmark} />
             </SquareButton>
-          </>
+          </EditingButtons>
         ) : (
           <>
             <SquareButton
@@ -354,7 +389,7 @@ const LayerRow: FC<LayerRowProps> = ({
               <FontAwesomeIcon icon={faPen} />
             </SquareButton>
             <PopoverAnchor ref={pickerRef}>
-              <CompactButton
+              <FullWidthButton
                 disabled={iconsDisabled}
                 title={
                   icon === undefined
@@ -364,7 +399,7 @@ const LayerRow: FC<LayerRowProps> = ({
                 onClick={() => setPicking((p) => !p)}
               >
                 {t('Edit icon')}
-              </CompactButton>
+              </FullWidthButton>
               {picking && !iconsDisabled && (
                 <IconPanel>
                   {new Array(iconCount).fill(0).map((_, i) => (
@@ -388,12 +423,38 @@ const LayerRow: FC<LayerRowProps> = ({
             >
               <FontAwesomeIcon icon={faArrowsRotate} />
             </SquareButton>
+            {onRemove ? (
+              <SquareButton
+                disabled={saving}
+                title={t('Remove layer')}
+                onClick={onRemove}
+              >
+                <FontAwesomeIcon icon={faTrash} />
+              </SquareButton>
+            ) : (
+              <span />
+            )}
           </>
         )}
       </Buttons>
+      {confirmRemove && (
+        <RemoveBox>
+          {t('This cannot be reverted')}
+          <CompactButton onClick={onConfirmRemove}>{t('Remove')}</CompactButton>
+          <CompactButton onClick={onCancelRemove}>{t('Cancel')}</CompactButton>
+        </RemoveBox>
+      )}
     </NarrowRow>
   );
 };
+
+// Save and Cancel for unsaved layer changes: no frame, centered
+const PendingButtons = styled.div`
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0;
+`;
 
 export const Pane: FC = () => {
   const {t} = useTranslation();
@@ -404,6 +465,10 @@ export const Pane: FC = () => {
   const keyboardNames = useAppSelector(getViaExtraLayerNames);
   const keyboardIcons = useAppSelector(getViaExtraLayerIcons);
   const activeLayer = useAppSelector(getViaExtraActiveLayer);
+  const layersPending = useAppSelector(getViaExtraLayersPending);
+  const canEditLayers = !!viaExtraCaps?.hasLayerEditing;
+  const [removing, setRemoving] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const vendorProductId = device?.vendorProductId;
   const namesOnKeyboard = !!viaExtraCaps?.hasNames;
   const iconsOnKeyboard = !!viaExtraCaps?.hasIcons;
@@ -447,6 +512,24 @@ export const Pane: FC = () => {
     }
   };
 
+  // Runs a layer editing call; the screen shows the error, never throws
+  const runLayerEdit = async (action: () => Promise<void>) => {
+    setError('');
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      setError(t('Could not change the layers on the keyboard. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmRemove = async (index: number) => {
+    setRemoving(null);
+    await runLayerEdit(() => dispatch(removeLayer(index)));
+  };
+
   const reset = async (index: number) => {
     setError('');
     if (!viaExtraCaps) {
@@ -488,8 +571,51 @@ export const Pane: FC = () => {
                   onRename={(name) => rename(idx, name)}
                   onChangeIcon={(icon) => changeIcon(idx, icon)}
                   onReset={() => reset(idx)}
+                  onRemove={
+                    canEditLayers && idx > 0 && numberOfLayers > 1 && !busy
+                      ? () => setRemoving(idx)
+                      : undefined
+                  }
+                  confirmRemove={removing === idx}
+                  onConfirmRemove={() => confirmRemove(idx)}
+                  onCancelRemove={() => setRemoving(null)}
                 />
               ))
+          )}
+          {canEditLayers && numberOfLayers < viaExtraCaps!.layerMax && (
+            <NarrowRow
+              style={{
+                justifyContent: 'center',
+                borderBottom: 'none',
+                marginTop: 14,
+              }}
+            >
+              <CompactButton
+                disabled={busy}
+                title={t('Add layer')}
+                onClick={() => runLayerEdit(() => dispatch(addLayer()))}
+              >
+                <FontAwesomeIcon icon={faPlus} /> {t('Add layer')}
+              </CompactButton>
+            </NarrowRow>
+          )}
+          {canEditLayers && layersPending && (
+            <PendingButtons>
+                <CompactButton
+                  disabled={busy}
+                  onClick={() => runLayerEdit(() => dispatch(saveLayerChanges()))}
+                >
+                  {t('Save')}
+                </CompactButton>
+                <CompactButton
+                  disabled={busy}
+                  onClick={() =>
+                    runLayerEdit(() => dispatch(cancelLayerChanges()))
+                  }
+                >
+                  {t('Cancel')}
+                </CompactButton>
+            </PendingButtons>
           )}
         </Container>
       </LayersPane>

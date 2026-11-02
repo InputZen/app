@@ -1,5 +1,6 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import type {KeyboardAPI} from 'src/utils/keyboard-api';
+import {reloadKeymapFromDevice} from './keymapSlice';
 import {
   ViaExtraSetting,
   type ViaExtraCaps,
@@ -15,6 +16,8 @@ type ViaExtraState = {
   layerNames: string[];
   layerIcons: number[];
   macroNames: string[];
+  // layers were added or removed and not saved on the keyboard yet
+  layersPending: boolean;
   // layer the keyboard is currently on (highest active layer), null if unknown
   activeLayer: number | null;
   // bitmask of all active layers
@@ -29,6 +32,7 @@ const viaExtraInitialState: ViaExtraState = {
   layerNames: [],
   layerIcons: [],
   macroNames: [],
+  layersPending: false,
   activeLayer: null,
   layerMask: 0,
   screensaverMinutes: null,
@@ -57,6 +61,26 @@ const viaExtraSlice = createSlice({
       action: PayloadAction<{layer: number; name: string}>,
     ) => {
       state.layerNames[action.payload.layer] = action.payload.name;
+    },
+    setLayerDataSuccess: (
+      state,
+      action: PayloadAction<{
+        count: number;
+        names: string[];
+        icons: number[];
+        pending: boolean;
+      }>,
+    ) => {
+      const {count, names, icons, pending} = action.payload;
+      if (state.caps) {
+        state.caps.layerCount = count;
+      }
+      state.layerNames = names;
+      state.layerIcons = icons;
+      state.layersPending = pending;
+    },
+    setLayersPending: (state, action: PayloadAction<boolean>) => {
+      state.layersPending = action.payload;
     },
     setMacroNamesSuccess: (state, action: PayloadAction<string[]>) => {
       state.macroNames = action.payload;
@@ -95,6 +119,8 @@ export const {
   loadViaExtraSuccess,
   setLayerNameSuccess,
   setLayerIconSuccess,
+  setLayerDataSuccess,
+  setLayersPending,
   setMacroNamesSuccess,
   setMacroNameSuccess,
   setViaExtraStateSuccess,
@@ -110,6 +136,30 @@ const readSettings = async (api: KeyboardAPI) => ({
   dialHoldMs: await api.getViaExtraSetting(ViaExtraSetting.DIAL_SETTING_HOLD_MS),
 });
 
+// SAVE also writes staged layer changes, so after it nothing is pending.
+const saveAll = async (
+  api: KeyboardAPI,
+  dispatch: (action: ReturnType<typeof setLayersPending>) => unknown,
+) => {
+  await api.saveViaExtra();
+  dispatch(setLayersPending(false));
+};
+
+// Names and icons of layers 0..count-1, as the keyboard reports them
+const readLayerData = async (api: KeyboardAPI, caps: ViaExtraCaps, count: number) => {
+  const names: string[] = [];
+  const icons: number[] = [];
+  for (let layer = 0; layer < count; layer++) {
+    if (caps.hasNames) {
+      names[layer] = await api.getLayerName(layer);
+    }
+    if (caps.hasIcons) {
+      icons[layer] = await api.getLayerIcon(layer);
+    }
+  }
+  return {names, icons};
+};
+
 // Never throws: a keyboard without via_extra (or a failed read) just leaves via_extra off,
 // and the app falls back to its browser-only layer names.
 export const loadViaExtra =
@@ -122,17 +172,20 @@ export const loadViaExtra =
       if (!caps) {
         return;
       }
-      const layerNames: string[] = [];
-      const layerIcons: number[] = [];
-      for (let layer = 0; layer < caps.layerCount; layer++) {
-        if (caps.hasNames) {
-          layerNames[layer] = await api.getLayerName(layer);
-        }
-        if (caps.hasIcons) {
-          layerIcons[layer] = await api.getLayerIcon(layer);
+      const {names: layerNames, icons: layerIcons} = await readLayerData(
+        api,
+        caps,
+        caps.layerCount,
+      );
+      dispatch(loadViaExtraSuccess({caps, layerNames, layerIcons}));
+      if (caps.hasLayerEditing) {
+        try {
+          const {pending} = await api.getViaExtraLayerCount();
+          dispatch(setLayersPending(pending));
+        } catch (e) {
+          // pending stays false
         }
       }
-      dispatch(loadViaExtraSuccess({caps, layerNames, layerIcons}));
       if (caps.hasMacroNames) {
         try {
           const macroNames: string[] = [];
@@ -164,7 +217,7 @@ export const renameLayer =
   async (dispatch, getState) => {
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.setLayerName(layer, name);
-    await api.saveViaExtra();
+    await saveAll(api, dispatch);
     const stored = await api.getLayerName(layer);
     dispatch(setLayerNameSuccess({layer, name: stored}));
   };
@@ -176,7 +229,7 @@ export const renameMacro =
   async (dispatch, getState) => {
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.setMacroName(macro, name);
-    await api.saveViaExtra();
+    await saveAll(api, dispatch);
     const stored = await api.getMacroName(macro);
     dispatch(setMacroNameSuccess({macro, name: stored}));
   };
@@ -188,7 +241,7 @@ export const changeLayerIcon =
   async (dispatch, getState) => {
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.setLayerIcon(layer, icon);
-    await api.saveViaExtra();
+    await saveAll(api, dispatch);
     const stored = await api.getLayerIcon(layer);
     dispatch(setLayerIconSuccess({layer, icon: stored}));
   };
@@ -214,7 +267,7 @@ export const saveViaExtraSettings =
         dialHoldMs,
       );
     }
-    await api.saveViaExtra();
+    await saveAll(api, dispatch);
     dispatch(setViaExtraSettingsSuccess(await readSettings(api)));
   };
 
@@ -231,7 +284,7 @@ export const resetLayer =
     if (caps?.hasIcons) {
       await api.setLayerIcon(layer, 0);
     }
-    await api.saveViaExtra();
+    await saveAll(api, dispatch);
     if (caps?.hasNames) {
       const name = await api.getLayerName(layer);
       dispatch(setLayerNameSuccess({layer, name}));
@@ -239,6 +292,60 @@ export const resetLayer =
     if (caps?.hasIcons) {
       const icon = await api.getLayerIcon(layer);
       dispatch(setLayerIconSuccess({layer, icon}));
+    }
+  };
+
+// Layer editing (PROTOCOL.md rev 13): add/remove only change a copy in the keyboard
+// until saveLayerChanges. After each change the keymap, names and icons are read again,
+// because removing a layer moves the ones above it down.
+const refreshLayers =
+  (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const caps = getState().viaExtra.caps;
+    const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
+    if (!caps) {
+      return;
+    }
+    const {count, pending} = await api.getViaExtraLayerCount();
+    const {names, icons} = await readLayerData(api, caps, count);
+    dispatch(setLayerDataSuccess({count, names, icons, pending}));
+    await dispatch(reloadKeymapFromDevice());
+  };
+
+export const addLayer = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+  const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
+  await api.addViaExtraLayer();
+  await dispatch(refreshLayers());
+};
+
+export const removeLayer =
+  (index: number): AppThunk<Promise<void>> =>
+  async (dispatch, getState) => {
+    const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
+    await api.removeViaExtraLayer(index);
+    await dispatch(refreshLayers());
+  };
+
+// Writes the staged layers (and every other unsaved via_extra change) to the keyboard
+export const saveLayerChanges =
+  (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
+    await saveAll(api, dispatch);
+    await dispatch(refreshLayers());
+  };
+
+// Drops the staged layers; the keyboard also reloads the saved layer and macro names
+export const cancelLayerChanges =
+  (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
+    await api.cancelViaExtra();
+    await dispatch(refreshLayers());
+    const caps = getState().viaExtra.caps;
+    if (caps?.hasMacroNames) {
+      const macroNames: string[] = [];
+      for (let macro = 0; macro < caps.macroCount; macro++) {
+        macroNames[macro] = await api.getMacroName(macro);
+      }
+      dispatch(setMacroNamesSuccess(macroNames));
     }
   };
 
@@ -262,6 +369,8 @@ export const getViaExtraLayerNames = (state: RootState) => state.viaExtra.layerN
 export const getViaExtraLayerIcons = (state: RootState) => state.viaExtra.layerIcons;
 export const getViaExtraMacroNames = (state: RootState) =>
   state.viaExtra.macroNames;
+export const getViaExtraLayersPending = (state: RootState) =>
+  state.viaExtra.layersPending;
 export const getScreensaverMinutes = (state: RootState) =>
   state.viaExtra.screensaverMinutes;
 export const getDialHoldMs = (state: RootState) => state.viaExtra.dialHoldMs;

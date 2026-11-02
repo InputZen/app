@@ -153,6 +153,32 @@ export const loadKeymapFromDevice =
     }
   };
 
+// Reads the layer count and every layer again, for example after layers were
+// added or removed on the keyboard. Unlike loadKeymapFromDevice it never skips.
+export const reloadKeymapFromDevice =
+  (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const state = getState();
+    const connectedDevice = getSelectedConnectedDevice(state);
+    const definition = getSelectedDefinition(state);
+    const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
+    if (!connectedDevice || !definition) {
+      return;
+    }
+    const numberOfLayers = await api.getLayerCount();
+    const layers: Layer[] = [];
+    for (let layerIndex = 0; layerIndex < numberOfLayers; layerIndex++) {
+      layers.push({
+        keymap: await api.readRawMatrix(definition.matrix, layerIndex),
+        isLoaded: true,
+      });
+    }
+    dispatch(setNumberOfLayers(numberOfLayers));
+    dispatch(saveKeymapSuccess({layers, devicePath: connectedDevice.path}));
+    if (getSelectedLayerIndex(getState()) >= numberOfLayers) {
+      dispatch(setLayer(numberOfLayers - 1));
+    }
+  };
+
 // TODO: why isn't this keymap of type Keymap i.e. number[]?
 // TODO: should this be using the current selected device? not sure
 export const saveRawKeymapToDevice =

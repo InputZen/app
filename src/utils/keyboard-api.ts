@@ -561,7 +561,7 @@ export class KeyboardAPI {
     await this.hidCommand(APICommand.EEPROM_RESET);
   }
 
-  // via_extra keyboard extension, see D:\Claude_Softwareuildbox-protocol\PROTOCOL.md
+  // via_extra keyboard extension, see PROTOCOL.md in the buildbox-protocol folder
   // Returns the data bytes that follow the status byte of the reply.
   private async viaExtraCommand(
     op: number,
@@ -616,6 +616,33 @@ export class KeyboardAPI {
 
   async saveViaExtra() {
     await this.viaExtraCommand(ViaExtraOp.SAVE);
+  }
+
+  // Layer editing (PROTOCOL.md rev 13). The keyboard stages add/remove in RAM until SAVE.
+  async getViaExtraLayerCount(): Promise<{
+    count: number;
+    max: number;
+    pending: boolean;
+  }> {
+    const [count, max, pending] = await this.viaExtraCommand(
+      ViaExtraOp.GET_LAYER_COUNT,
+    );
+    return {count, max, pending: pending === 1};
+  }
+
+  async addViaExtraLayer(): Promise<number> {
+    const [count] = await this.viaExtraCommand(ViaExtraOp.ADD_LAYER);
+    return count;
+  }
+
+  async removeViaExtraLayer(index: number): Promise<number> {
+    const [count] = await this.viaExtraCommand(ViaExtraOp.REMOVE_LAYER, [index]);
+    return count;
+  }
+
+  // Drops the staged layer changes and reloads the saved layer and macro names
+  async cancelViaExtra() {
+    await this.viaExtraCommand(ViaExtraOp.CANCEL);
   }
 
   async getMacroName(macro: number): Promise<string> {
