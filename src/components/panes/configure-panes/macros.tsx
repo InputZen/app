@@ -39,6 +39,28 @@ const MenuContainer = styled.div`
   padding: 15px 10px 20px 10px;
 `;
 
+// The macro list is split into columns of 16 macros
+const MACROS_PER_COLUMN = 32;
+
+const MacroColumns = styled.div`
+  display: flex;
+  align-items: flex-start;
+  column-gap: 0;
+`;
+
+// Same width for every column: row padding 16 + "Mx" 34 + name 105 + pencil 13 + gaps 16 + column padding
+const MacroColumn = styled.div`
+  flex: none;
+  box-sizing: border-box;
+  width: 190px;
+  padding-left: 1px;
+  border-left: 1px solid var(--border_color_cell);
+  &:first-child {
+    padding-left: 0;
+    border-left: none;
+  }
+`;
+
 // One row of the macro list: M0 | name | pencil
 const MacroRowContent = styled.span`
   display: flex;
@@ -53,29 +75,41 @@ const MacroNumber = styled.span`
 
 // Same style as the M0 text: font, size and colour come from the row
 const MacroName = styled.span`
-  max-width: 170px;
+  max-width: 105px;
+  font-size: 15px;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 `;
 
 const PencilButton = styled.button`
   border: none;
   background: transparent;
-  padding: 2px 4px;
+  padding: 2px 0;
   font-size: 13px;
   color: var(--color_label);
   cursor: pointer;
+  opacity: 0;
   &:hover {
     color: var(--color_accent);
+  }
+  &:focus-visible {
+    opacity: 1;
+  }
+`;
+
+// The pencil only shows while the pointer is over the macro row
+const MacroRow = styled(SubmenuRow)`
+  &:hover ${PencilButton} {
+    opacity: 1;
   }
 `;
 
 const NameInput = styled.input`
-  width: 170px;
+  width: 105px;
   box-sizing: border-box;
   padding: 0 4px;
   font: inherit;
+  font-size: 15px;
   line-height: inherit;
   color: var(--color_accent);
   background: none;
@@ -152,15 +186,12 @@ export const Pane: FC = () => {
     }
   };
 
-  const macroMenus = Array(macroCount)
-    .fill(0)
-    .map((_, idx) => idx)
-    .map((idx) => {
+  const macroRows = (idx: number) => {
       const nameable = canName && idx < caps!.macroCount;
       const name = macroNames[idx];
       const editing = editingMacro === idx;
       return (
-        <SubmenuRow
+        <MacroRow
           $selected={selectedMacro === idx}
           onClick={() => setSelectedMacro(idx)}
           key={idx}
@@ -188,7 +219,9 @@ export const Pane: FC = () => {
                 }}
               />
             ) : (
-              name && <MacroName title={name}>{name}</MacroName>
+              name && (
+                <MacroName title={name}>{name}</MacroName>
+              )
             )}
             {nameable && !editing && (
               <PencilButton
@@ -200,9 +233,26 @@ export const Pane: FC = () => {
               </PencilButton>
             )}
           </MacroRowContent>
-        </SubmenuRow>
+        </MacroRow>
       );
-    });
+  };
+
+  const columnCount = Math.ceil(macroCount / MACROS_PER_COLUMN);
+  const macroMenus = (
+    <MacroColumns>
+      {Array(columnCount)
+        .fill(0)
+        .map((_, col) => (
+          <MacroColumn key={col}>
+            {Array(
+              Math.min(MACROS_PER_COLUMN, macroCount - col * MACROS_PER_COLUMN),
+            )
+              .fill(0)
+              .map((_, row) => macroRows(col * MACROS_PER_COLUMN + row))}
+          </MacroColumn>
+        ))}
+    </MacroColumns>
+  );
 
   if (!selectedDevice) {
     return null;

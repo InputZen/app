@@ -2,7 +2,11 @@ import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import type {KeyboardAPI} from 'src/utils/keyboard-api';
 import {reloadKeymapFromDevice} from './keymapSlice';
 import {
+  BUILTIN_LAYER_NAMES,
+  sanitizeName,
+  ViaExtraError,
   ViaExtraSetting,
+  ViaExtraStatus,
   type ViaExtraCaps,
 } from 'src/utils/via-extra';
 import type {ConnectedDevice} from '../types/types';
@@ -347,6 +351,113 @@ export const cancelLayerChanges =
       }
       dispatch(setMacroNamesSuccess(macroNames));
     }
+  };
+
+// Names and icons kept in the backup file next to the keymap (an extra field the
+// original VIA ignores). An empty layer name means the built-in name.
+export type ViaExtraBackup = {
+  layerNames?: string[];
+  layerIcons?: number[];
+  // size of the icon pool the icon ids belong to; ids of another pool mean other icons
+  iconCount?: number;
+  macroNames?: string[];
+};
+
+// What to put in a backup file, or undefined when the keyboard stores none of it
+export const getViaExtraBackup = (state: RootState): ViaExtraBackup | undefined => {
+  const {caps, layerNames, layerIcons, macroNames} = state.viaExtra;
+  if (!caps) {
+    return undefined;
+  }
+  const backup: ViaExtraBackup = {};
+  if (caps.hasNames) {
+    backup.layerNames = layerNames.map((name, i) =>
+      !name || name === BUILTIN_LAYER_NAMES[i] || name === `Layer ${i}` ? '' : name,
+    );
+  }
+  if (caps.hasIcons) {
+    backup.layerIcons = [...layerIcons];
+    backup.iconCount = caps.iconCount;
+  }
+  if (caps.hasMacroNames) {
+    backup.macroNames = [...macroNames];
+  }
+  return Object.keys(backup).length ? backup : undefined;
+};
+
+// Writes the names and icons of a backup file to the keyboard and saves them.
+// Layers or macros that the keyboard does not have are skipped; ones the file does
+// not mention stay as they are. Returns false when the keyboard stores none of it.
+// Rejects if the keyboard refuses a value or the connection fails.
+export const restoreViaExtraBackup =
+  (backup: ViaExtraBackup): AppThunk<Promise<boolean>> =>
+  async (dispatch, getState) => {
+    const caps = getState().viaExtra.caps;
+    const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
+    if (!caps) {
+      return false;
+    }
+    let restored = false;
+    // The keyboard refusing one entry (BAD_ARGS) only skips that entry
+    const setOrSkip = async (write: () => Promise<void>) => {
+      try {
+        await write();
+        restored = true;
+      } catch (e) {
+        if (!(e instanceof ViaExtraError && e.status === ViaExtraStatus.BAD_ARGS)) {
+          throw e;
+        }
+      }
+    };
+    if (caps.hasNames && Array.isArray(backup.layerNames)) {
+      for (let i = 0; i < Math.min(backup.layerNames.length, caps.layerCount); i++) {
+        const name = backup.layerNames[i];
+        if (typeof name === 'string') {
+          await setOrSkip(() =>
+            api.setLayerName(i, sanitizeName(name).slice(0, caps.nameLen)),
+          );
+        }
+      }
+    }
+    if (
+      caps.hasIcons &&
+      Array.isArray(backup.layerIcons) &&
+      backup.iconCount === caps.iconCount
+    ) {
+      for (let i = 0; i < Math.min(backup.layerIcons.length, caps.layerCount); i++) {
+        const icon = backup.layerIcons[i];
+        if (Number.isInteger(icon) && icon >= 0 && icon <= caps.iconCount) {
+          await setOrSkip(() => api.setLayerIcon(i, icon));
+        }
+      }
+    }
+    if (caps.hasMacroNames && Array.isArray(backup.macroNames)) {
+      for (let i = 0; i < Math.min(backup.macroNames.length, caps.macroCount); i++) {
+        const name = backup.macroNames[i];
+        if (typeof name === 'string') {
+          await setOrSkip(() =>
+            api.setMacroName(i, sanitizeName(name).slice(0, caps.macroNameLen)),
+          );
+        }
+      }
+    }
+    if (!restored) {
+      return false;
+    }
+    await saveAll(api, dispatch);
+    // read back what the keyboard really stores
+    const {names, icons} = await readLayerData(api, caps, caps.layerCount);
+    dispatch(
+      setLayerDataSuccess({count: caps.layerCount, names, icons, pending: false}),
+    );
+    if (caps.hasMacroNames) {
+      const macroNames: string[] = [];
+      for (let macro = 0; macro < caps.macroCount; macro++) {
+        macroNames[macro] = await api.getMacroName(macro);
+      }
+      dispatch(setMacroNamesSuccess(macroNames));
+    }
+    return true;
   };
 
 // Reads which layer the keyboard is on. Errors are ignored: a missed poll is harmless.

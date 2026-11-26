@@ -32,6 +32,10 @@ import {
   saveLayerChanges,
 } from 'src/store/viaExtraSlice';
 import {BUILTIN_LAYER_NAMES, sanitizeName} from 'src/utils/via-extra';
+import {
+  VIA_EXTRA_ICON_GROUPS,
+  viaExtraIconUrl,
+} from 'src/utils/via-extra-icons';
 import {loadLayerNames, saveLayerNames} from 'src/utils/layer-names';
 import {ErrorMessage} from '../../styled';
 
@@ -162,8 +166,7 @@ const SquareButton = styled(CompactButton)`
   padding: 0;
 `;
 
-// The 22x22 icons come from the keyboard's icon pack. They are drawn on a dark
-// tile so they stay visible in both light and dark themes.
+// The 22x22 icons have a white background, so they sit on a white tile
 const IconTile = styled.span`
   display: inline-flex;
   align-items: center;
@@ -172,12 +175,11 @@ const IconTile = styled.span`
   height: 30px;
   margin-right: 8px;
   vertical-align: middle;
-  background: #1b1b1b;
+  background: #fff;
   border-radius: 5px;
 `;
 
-const iconUrl = (icon: number) =>
-  `${import.meta.env.BASE_URL}via-extra-icons/${String(icon).padStart(2, '0')}.png`;
+const iconUrl = (icon: number) => viaExtraIconUrl(icon);
 
 const PopoverAnchor = styled.span`
   position: relative;
@@ -188,16 +190,36 @@ const PopoverAnchor = styled.span`
 const IconPanel = styled.div`
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  left: 0;
   z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(6, 34px);
-  gap: 4px;
+  box-sizing: border-box;
+  width: 492px; /* 12 icons of 34px, gaps, padding, border and the scrollbar */
+  max-height: 420px;
+  overflow-y: auto;
   padding: 6px;
   line-height: normal;
   background: var(--bg_menu);
   border: 4px solid var(--border_color_cell);
   box-shadow: rgba(0, 0, 0, 0.3) 0 4px 12px;
+`;
+
+// One group of icons: the space above separates it from the previous group
+const IconGroup = styled.div`
+  &:not(:first-child) {
+    margin-top: 10px;
+  }
+`;
+
+const IconGroupTitle = styled.div`
+  margin: 0 2px 5px;
+  font-size: 14px;
+  color: var(--color_label);
+`;
+
+const IconGroupGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(12, 34px);
+  gap: 4px;
 `;
 
 const PickerButton = styled.button<{$selected: boolean}>`
@@ -207,7 +229,7 @@ const PickerButton = styled.button<{$selected: boolean}>`
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1b1b1b;
+  background: #fff;
   border-radius: 5px;
   cursor: pointer;
   border: 2px solid ${(p) => (p.$selected ? '#e53935' : 'transparent')};
@@ -241,6 +263,9 @@ type LayerRowProps = {
   confirmRemove: boolean;
   onConfirmRemove: () => void;
   onCancelRemove: () => void;
+  // the icon panel of this row is open; only one row has it open at a time
+  picking: boolean;
+  onPickingChange: (open: boolean) => void;
 };
 
 const LayerRow: FC<LayerRowProps> = ({
@@ -259,16 +284,40 @@ const LayerRow: FC<LayerRowProps> = ({
   confirmRemove,
   onConfirmRemove,
   onCancelRemove,
+  picking,
+  onPickingChange,
 }) => {
   const {t} = useTranslation();
   const [editing, setEditing] = useState(false);
-  const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState('');
   const pickerRef = useRef<HTMLSpanElement>(null);
 
+  // Close the icon panel on an outside click or Escape, like the color picker
+  useEffect(() => {
+    if (!picking) {
+      return;
+    }
+    const onMouseDown = (e: MouseEvent) => {
+      if (!pickerRef.current?.contains(e.target as Node)) {
+        onPickingChange(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onPickingChange(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [picking, onPickingChange]);
+
   const startEdit = () => {
-    setPicking(false);
+    onPickingChange(false);
     setDraft(name ?? '');
     setEditing(true);
   };
@@ -292,7 +341,7 @@ const LayerRow: FC<LayerRowProps> = ({
     setSaving(true);
     try {
       await onChangeIcon(next);
-      setPicking(false);
+      onPickingChange(false);
     } catch (e) {
       // the screen shows the error; keep the panel open
     } finally {
@@ -304,7 +353,7 @@ const LayerRow: FC<LayerRowProps> = ({
     setSaving(true);
     try {
       await onReset();
-      setPicking(false);
+      onPickingChange(false);
     } catch (e) {
       // the screen shows the error
     } finally {
@@ -396,23 +445,39 @@ const LayerRow: FC<LayerRowProps> = ({
                     ? t('This keyboard does not store layer icons')
                     : undefined
                 }
-                onClick={() => setPicking((p) => !p)}
+                onClick={() => onPickingChange(!picking)}
               >
                 {t('Edit icon')}
               </FullWidthButton>
               {picking && !iconsDisabled && (
                 <IconPanel>
-                  {new Array(iconCount).fill(0).map((_, i) => (
-                    <PickerButton
-                      key={i + 1}
-                      $selected={icon === i + 1}
-                      disabled={saving}
-                      title={`${i + 1}`}
-                      onClick={() => pickIcon(i + 1)}
-                    >
-                      <img src={iconUrl(i + 1)} width={22} height={22} alt="" />
-                    </PickerButton>
-                  ))}
+                  {VIA_EXTRA_ICON_GROUPS.map((group) => {
+                    // only icons the keyboard knows (ids 1..iconCount)
+                    const icons = group.icons.filter((i) => i.id <= iconCount);
+                    return icons.length === 0 ? null : (
+                      <IconGroup key={group.label}>
+                        <IconGroupTitle>{t(group.label)}</IconGroupTitle>
+                        <IconGroupGrid>
+                          {icons.map((i) => (
+                            <PickerButton
+                              key={i.id}
+                              $selected={icon === i.id}
+                              disabled={saving}
+                              title={i.name}
+                              onClick={() => pickIcon(i.id)}
+                            >
+                              <img
+                                src={iconUrl(i.id)}
+                                width={22}
+                                height={22}
+                                alt=""
+                              />
+                            </PickerButton>
+                          ))}
+                        </IconGroupGrid>
+                      </IconGroup>
+                    );
+                  })}
                 </IconPanel>
               )}
             </PopoverAnchor>
@@ -469,6 +534,8 @@ export const Pane: FC = () => {
   const canEditLayers = !!viaExtraCaps?.hasLayerEditing;
   const [removing, setRemoving] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  // layer whose icon panel is open: only one panel at a time
+  const [pickingLayer, setPickingLayer] = useState<number | null>(null);
   const vendorProductId = device?.vendorProductId;
   const namesOnKeyboard = !!viaExtraCaps?.hasNames;
   const iconsOnKeyboard = !!viaExtraCaps?.hasIcons;
@@ -579,6 +646,8 @@ export const Pane: FC = () => {
                   confirmRemove={removing === idx}
                   onConfirmRemove={() => confirmRemove(idx)}
                   onCancelRemove={() => setRemoving(null)}
+                  picking={pickingLayer === idx}
+                  onPickingChange={(open) => setPickingLayer(open ? idx : null)}
                 />
               ))
           )}

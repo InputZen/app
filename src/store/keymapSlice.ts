@@ -195,10 +195,16 @@ export const saveRawKeymapToDevice =
     const {matrix} = definition;
 
     await api.writeRawMatrix(matrix, keymap);
-    const layers = keymap.map((layer) => ({
-      keymap: layer,
-      isLoaded: true,
-    }));
+    // A file with fewer layers than the keyboard only overwrites the first layers:
+    // keep the others, or the load progress drops below 100% and the app shows "Loading"
+    const existing = state.keymap.rawDeviceMap[path] ?? [];
+    const layers = [
+      ...keymap.map((layer) => ({
+        keymap: layer,
+        isLoaded: true,
+      })),
+      ...existing.slice(keymap.length),
+    ];
     dispatch(saveKeymapSuccess({layers, devicePath: path}));
   };
 
