@@ -7,6 +7,7 @@ export const VIA_EXTRA_VERSION = 1;
 
 export const ViaExtraOp = {
   GET_CAPS: 0x01,
+  GET_FW_VERSION: 0x02,
   GET_LAYER_NAME: 0x10,
   SET_LAYER_NAME: 0x11,
   GET_LAYER_ICON: 0x20,
@@ -16,6 +17,7 @@ export const ViaExtraOp = {
   GET_STATE: 0x41,
   GET_SETTING: 0x50,
   SET_SETTING: 0x51,
+  LIST_SETTING: 0x52,
   GET_MACRO_NAME: 0x60,
   SET_MACRO_NAME: 0x61,
   GET_LAYER_COUNT: 0x70,
@@ -27,7 +29,67 @@ export const ViaExtraOp = {
 export const ViaExtraSetting = {
   SCREENSAVER_IDLE_MINUTES: 0x01,
   DIAL_SETTING_HOLD_MS: 0x02,
+  RGB_ENABLED: 0x10,
+  RGB_EFFECT: 0x11,
 } as const;
+
+// Names of the setting ids (PROTOCOL.md section 4a), written into backup files for people to read.
+// The ids are what counts; an id that is not here (a newer firmware) is saved as SETTING_<hex>.
+const SETTING_NAMES: Record<number, string> = {
+  0x01: 'SCREENSAVER_IDLE_MINUTES',
+  0x02: 'DIAL_SETTING_HOLD_MS',
+  0x03: 'SHOW_TUTORIAL',
+  0x04: 'LCD_SLEEP',
+  0x05: 'LCD_BRIGHTNESS',
+  0x06: 'BOOT_ANIMATION',
+  0x07: 'SCREENSAVER_EFFECT',
+  0x08: 'THEME_HUE',
+  0x09: 'KNOB_FUNCTION',
+  0x0a: 'KNOB_SENSITIVITY',
+  0x0b: 'KNOB_RGB_MODE',
+  0x0c: 'LAYER_RGB_ENABLED',
+  0x10: 'RGB_ENABLED',
+  0x11: 'RGB_EFFECT',
+  0x12: 'RGB_HUE',
+  0x13: 'RGB_SAT',
+  0x14: 'RGB_BRIGHTNESS',
+  0x15: 'RGB_SPEED',
+};
+
+export const getSettingName = (id: number): string => {
+  if (SETTING_NAMES[id]) return SETTING_NAMES[id];
+  if (id >= 0x20 && id <= 0x27) return `LAYER_COLOR_HUE_${id - 0x20}`;
+  if (id >= 0x28 && id <= 0x2f) return `LAYER_COLOR_SAT_${id - 0x28}`;
+  return `SETTING_${id.toString(16).toUpperCase().padStart(2, '0')}`;
+};
+
+// The names of the RGB effects, from the keyboard definition's lighting menu (index = effect number),
+// or null if the definition has none
+export const findRgbEffectOptions = (definition: any): string[] | null => {
+  const walk = (node: any): string[] | null => {
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = walk(item);
+        if (found) return found;
+      }
+    } else if (node && typeof node === 'object') {
+      if (
+        Array.isArray(node.content) &&
+        node.content[0] === 'id_qmk_rgb_matrix_effect' &&
+        Array.isArray(node.options) &&
+        node.options.every((o: unknown) => typeof o === 'string')
+      ) {
+        return node.options;
+      }
+      for (const value of Object.values(node)) {
+        const found = walk(value);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return walk(definition?.menus);
+};
 
 // Values the keyboard accepts for DIAL_SETTING_HOLD_MS
 export const DIAL_SETTING_HOLD_OPTIONS_MS = [1000, 1500, 2000, 2500, 3000];

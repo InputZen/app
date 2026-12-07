@@ -36,6 +36,7 @@ import {useLocation} from 'wouter';
 import {AccentButtonLarge} from '../inputs/accent-button';
 import {ConfigureKeyboard} from '../n-links/keyboard/configure';
 import {Design} from '../n-links/keyboard/design';
+import {FirmwareKeyboard} from '../n-links/keyboard/firmware';
 import {Test} from '../n-links/keyboard/test';
 import {Camera} from './camera';
 import {LoaderCubey} from './loader-cubey';
@@ -104,6 +105,8 @@ export const NonSuspenseCanvasRouter = () => {
   const hideConfigureScene =
     '/' === path &&
     (!selectedDefinition || (loadProgress + progress / 100) / 2 !== 1);
+  // the Firmware page draws the connected keyboard, so it needs its definition
+  const hideFirmwareScene = '/firmware' === path && !selectedDefinition;
   const terrainOnClick = useCallback(() => {
     if (true) {
       dispatch(updateSelectedKey(null));
@@ -114,7 +117,8 @@ export const NonSuspenseCanvasRouter = () => {
     !showAuthorizeButton ||
     ['/settings', '/errors', '/console'].includes(path) ||
     hideDesignScene ||
-    hideConfigureScene;
+    hideConfigureScene ||
+    hideFirmwareScene;
   const configureKeyboardIsSelectable = useAppSelector(
     getConfigureKeyboardIsSelectable,
   );
@@ -308,7 +312,9 @@ const Keyboards = React.memo((props: any) => {
       <group position-x={designPosition}>
         <Design dimensions={dimensions} nDimension={'3D'} />
       </group>
-      <group position-x={debugPosition}></group>
+      <group position-x={debugPosition}>
+        <FirmwareKeyboard dimensions={dimensions} nDimension={'3D'} />
+      </group>
     </>
   );
 }, shallowEqual);

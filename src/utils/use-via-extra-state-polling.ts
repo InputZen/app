@@ -1,6 +1,7 @@
 import {useEffect} from 'react';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getViaExtraCaps, pollViaExtraState} from 'src/store/viaExtraSlice';
+import {isOtaBusy} from 'src/utils/ota/ota-busy';
 
 const POLL_INTERVAL_MS = 400;
 
@@ -20,7 +21,8 @@ export const useViaExtraStatePolling = () => {
 
     const tick = async () => {
       if (cancelled) return;
-      if (document.visibilityState === 'visible') {
+      // not while the firmware updater uses the keyboard's HID channel
+      if (document.visibilityState === 'visible' && !isOtaBusy()) {
         await dispatch(pollViaExtraState());
       }
       if (!cancelled) {

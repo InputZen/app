@@ -4,6 +4,7 @@ import {Link, useLocation} from 'wouter';
 import PANES from '../../utils/pane-config';
 import {useAppSelector} from 'src/store/hooks';
 import {getShowConsoleTab, getShowDesignTab} from 'src/store/settingsSlice';
+import {getViaExtraCaps} from 'src/store/viaExtraSlice';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
 import {CategoryMenuTooltip} from '../inputs/tooltip';
 import {CategoryIconContainer} from '../panes/grid';
@@ -46,6 +47,8 @@ export const UnconnectedGlobalMenu = () => {
   const {t, i18n} = useTranslation();
   const showDesignTab = useAppSelector(getShowDesignTab);
   const showConsoleTab = useAppSelector(getShowConsoleTab);
+  // the firmware updater is a via_extra feature
+  const hasViaExtra = !!useAppSelector(getViaExtraCaps);
 
   const [location] = useLocation();
 
@@ -55,6 +58,7 @@ export const UnconnectedGlobalMenu = () => {
         if (pane.key === 'design' && !showDesignTab) return null;
         if (pane.key === 'console' && !showConsoleTab) return null;
         if (pane.key === 'debug' && !showDebugPane) return null;
+        if (pane.key === 'firmware' && !hasViaExtra) return null;
         return (
           <Link key={pane.key} to={pane.path}>
             <CategoryIconContainer $selected={pane.path === location}>
@@ -65,7 +69,7 @@ export const UnconnectedGlobalMenu = () => {
         );
       },
     );
-  }, [location, showConsoleTab, showDesignTab]);
+  }, [location, showConsoleTab, showDesignTab, hasViaExtra]);
 
   return (
     <React.Fragment>

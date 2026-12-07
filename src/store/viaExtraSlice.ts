@@ -7,10 +7,13 @@ import {
   ViaExtraError,
   ViaExtraSetting,
   ViaExtraStatus,
+  findRgbEffectOptions,
+  getSettingName,
   type ViaExtraCaps,
 } from 'src/utils/via-extra';
 import type {ConnectedDevice} from '../types/types';
 import {getSelectedKeyboardAPI} from './devicesSlice';
+import {getSelectedDefinition} from './definitionsSlice';
 import type {AppThunk, RootState} from './index';
 
 // State of the via_extra keyboard extension (layer names/icons stored on the keyboard).
@@ -361,6 +364,19 @@ export type ViaExtraBackup = {
   // size of the icon pool the icon ids belong to; ids of another pool mean other icons
   iconCount?: number;
   macroNames?: string[];
+  // Version 2 (spec rev 19): every user setting, by id. Raised only when the meaning of an existing entry changes.
+  backupVersion?: number;
+  // firmware label when the file was saved (informative; a load never fails because of it)
+  fwLabel?: string;
+  settings?: BackupSetting[];
+};
+
+export type BackupSetting = {
+  id: number;
+  name: string;
+  value: number;
+  // RGB effect only: the effect's name, so a restore can find it if the numbers moved
+  label?: string;
 };
 
 // What to put in a backup file, or undefined when the keyboard stores none of it
@@ -385,26 +401,87 @@ export const getViaExtraBackup = (state: RootState): ViaExtraBackup | undefined 
   return Object.keys(backup).length ? backup : undefined;
 };
 
+// Icon ids 1..103 are the same in every pool of 103 or more icons (108 since spec rev 18, ids only added);
+// the old 24-icon pool used other ids, so its backups must not be applied.
+const isSamePapirusPool = (fileCount: number | undefined, keyboardCount: number) =>
+  fileCount !== undefined && fileCount >= 103 && keyboardCount >= 103;
+
+// The setting ids the keyboard has: all of them if it can list them, else the two of the first version
+const listSettingIds = async (api: KeyboardAPI, caps: ViaExtraCaps) =>
+  (await api.listViaExtraSettings()) ?? (caps.hasSettings ? [1, 2] : []);
+
+// Everything for a backup file: the stored names and icons plus every setting the keyboard has.
+// Undefined when the keyboard stores none of it.
+export const createViaExtraBackup =
+  (): AppThunk<Promise<ViaExtraBackup | undefined>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const caps = state.viaExtra.caps;
+    const backup: ViaExtraBackup = {...getViaExtraBackup(state)};
+    if (caps?.hasSettings) {
+      const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
+      const options = findRgbEffectOptions(getSelectedDefinition(state));
+      const settings: BackupSetting[] = [];
+      for (const id of await listSettingIds(api, caps)) {
+        let value: number;
+        try {
+          value = await api.getViaExtraSetting(id);
+        } catch (e) {
+          if (e instanceof ViaExtraError) continue; // listed but refused: leave it out
+          throw e;
+        }
+        const entry: BackupSetting = {id, name: getSettingName(id), value};
+        if (id === ViaExtraSetting.RGB_EFFECT && options?.[value]) {
+          entry.label = options[value];
+        }
+        settings.push(entry);
+      }
+      if (settings.length) {
+        backup.settings = settings;
+      }
+    }
+    if (!Object.keys(backup).length) {
+      return undefined;
+    }
+    backup.backupVersion = 2;
+    const label = await (getSelectedKeyboardAPI(state) as KeyboardAPI).getFirmwareLabel();
+    if (label) {
+      backup.fwLabel = label;
+    }
+    return backup;
+  };
+
 // Writes the names and icons of a backup file to the keyboard and saves them.
 // Layers or macros that the keyboard does not have are skipped; ones the file does
-// not mention stay as they are. Returns false when the keyboard stores none of it.
+// not mention stay as they are. Settings the keyboard does not have, or refuses, are skipped and counted.
+// `restored` is false when the keyboard stored none of it.
 // Rejects if the keyboard refuses a value or the connection fails.
 export const restoreViaExtraBackup =
-  (backup: ViaExtraBackup): AppThunk<Promise<boolean>> =>
+  (
+    backup: ViaExtraBackup,
+  ): AppThunk<Promise<{restored: boolean; skippedSettings: number}>> =>
   async (dispatch, getState) => {
     const caps = getState().viaExtra.caps;
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
+    const fileSettings = Array.isArray(backup.settings) ? backup.settings : [];
     if (!caps) {
-      return false;
+      return {restored: false, skippedSettings: fileSettings.length};
     }
     let restored = false;
+    let skippedSettings = 0;
     // The keyboard refusing one entry (BAD_ARGS) only skips that entry
     const setOrSkip = async (write: () => Promise<void>) => {
       try {
         await write();
         restored = true;
       } catch (e) {
-        if (!(e instanceof ViaExtraError && e.status === ViaExtraStatus.BAD_ARGS)) {
+        if (
+          !(
+            e instanceof ViaExtraError &&
+            (e.status === ViaExtraStatus.BAD_ARGS ||
+              e.status === ViaExtraStatus.UNKNOWN_OP)
+          )
+        ) {
           throw e;
         }
       }
@@ -422,7 +499,7 @@ export const restoreViaExtraBackup =
     if (
       caps.hasIcons &&
       Array.isArray(backup.layerIcons) &&
-      backup.iconCount === caps.iconCount
+      isSamePapirusPool(backup.iconCount, caps.iconCount)
     ) {
       for (let i = 0; i < Math.min(backup.layerIcons.length, caps.layerCount); i++) {
         const icon = backup.layerIcons[i];
@@ -441,8 +518,44 @@ export const restoreViaExtraBackup =
         }
       }
     }
+    if (fileSettings.length) {
+      const ids = new Set(caps.hasSettings ? await listSettingIds(api, caps) : []);
+      const options = findRgbEffectOptions(getSelectedDefinition(getState()));
+      for (const setting of fileSettings) {
+        let value = setting?.value;
+        if (
+          !Number.isInteger(setting?.id) ||
+          !Number.isInteger(value) ||
+          value < 0 ||
+          value > 0xffff ||
+          !ids.has(setting.id)
+        ) {
+          skippedSettings++;
+          continue;
+        }
+        if (
+          setting.id === ViaExtraSetting.RGB_EFFECT &&
+          typeof setting.label === 'string' &&
+          options
+        ) {
+          // the effect numbers may have moved: go by the name
+          value = options.indexOf(setting.label);
+          if (value < 0) {
+            skippedSettings++;
+            continue;
+          }
+        }
+        let written = false;
+        const toWrite = value;
+        await setOrSkip(async () => {
+          await api.setViaExtraSetting(setting.id, toWrite);
+          written = true;
+        });
+        if (!written) skippedSettings++;
+      }
+    }
     if (!restored) {
-      return false;
+      return {restored: false, skippedSettings};
     }
     await saveAll(api, dispatch);
     // read back what the keyboard really stores
@@ -457,7 +570,10 @@ export const restoreViaExtraBackup =
       }
       dispatch(setMacroNamesSuccess(macroNames));
     }
-    return true;
+    if (caps.hasSettings) {
+      dispatch(setViaExtraSettingsSuccess(await readSettings(api)));
+    }
+    return {restored: true, skippedSettings};
   };
 
 // Reads which layer the keyboard is on. Errors are ignored: a missed poll is harmless.

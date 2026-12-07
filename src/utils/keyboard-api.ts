@@ -591,6 +591,18 @@ export class KeyboardAPI {
     }
   }
 
+  // The firmware's own version label (PROTOCOL.md rev 17), or null if the keyboard does not report it
+  async getFirmwareLabel(): Promise<string | null> {
+    try {
+      const label = decodeName(
+        await this.viaExtraCommand(ViaExtraOp.GET_FW_VERSION, [], false),
+      );
+      return label === '' ? null : label;
+    } catch (e) {
+      return null;
+    }
+  }
+
   async getLayerName(layer: number): Promise<string> {
     return decodeName(await this.viaExtraCommand(ViaExtraOp.GET_LAYER_NAME, [layer]));
   }
@@ -663,6 +675,30 @@ export class KeyboardAPI {
   async getViaExtraSetting(id: number): Promise<number> {
     const [hi, lo] = await this.viaExtraCommand(ViaExtraOp.GET_SETTING, [id]);
     return (hi << 8) | lo;
+  }
+
+  // The setting ids the keyboard has (LIST_SETTING, spec rev 19), or null if it cannot list them
+  async listViaExtraSettings(): Promise<number[] | null> {
+    const ids: number[] = [];
+    let total = 1;
+    try {
+      for (let index = 0; index < total && index < 128; index++) {
+        const [id, count] = await this.viaExtraCommand(
+          ViaExtraOp.LIST_SETTING,
+          [index],
+          false,
+        );
+        total = count;
+        ids.push(id);
+      }
+    } catch (e) {
+      if (e instanceof ViaExtraError) {
+        if (e.status === ViaExtraStatus.UNKNOWN_OP) return null;
+        if (e.status === ViaExtraStatus.BAD_ARGS && ids.length === 0) return [];
+      }
+      throw e;
+    }
+    return ids;
   }
 
   async setViaExtraSetting(id: number, value: number) {
@@ -809,6 +845,28 @@ export class KeyboardAPI {
       !this.commandQueueWrapper.isFlushing &&
       this.commandQueueWrapper.commandQueue.length === 0
     );
+  }
+
+  // Runs `fn` while no other command is sent to this keyboard: it waits its turn in the command queue and
+  // holds the queue until it is done. The firmware updater uses it because it reads the replies itself.
+  // `fn` must not send normal commands (they would wait for the queue and never finish).
+  runExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    return new Promise<T>((res, rej) => {
+      this.commandQueueWrapper.commandQueue.push({
+        res: () => {},
+        rej: () => {},
+        args: async () => {
+          try {
+            res(await fn());
+          } catch (e) {
+            rej(e);
+          }
+        },
+      });
+      if (!this.commandQueueWrapper.isFlushing) {
+        this.flushQueue();
+      }
+    });
   }
 
   async waitForCommandQueueIdle() {

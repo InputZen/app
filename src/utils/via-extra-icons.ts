@@ -36,6 +36,7 @@ export const VIA_EXTRA_ICON_GROUPS: ViaExtraIconGroup[] = [
       {id: 99, name: 'slack', file: 'Office/099_slack.png'},
       {id: 100, name: 'discord', file: 'Office/100_discord.png'},
       {id: 101, name: 'teamviewer', file: 'Office/101_teamviewer.png'},
+      {id: 108, name: 'money', file: 'Office/108_money.png'},
     ],
   },
   {
@@ -54,6 +55,7 @@ export const VIA_EXTRA_ICON_GROUPS: ViaExtraIconGroup[] = [
       {id: 94, name: 'firefox', file: 'Web_AI/094_firefox.png'},
       {id: 95, name: 'brave', file: 'Web_AI/095_brave.png'},
       {id: 96, name: 'opera', file: 'Web_AI/096_opera.png'},
+      {id: 104, name: 'globe', file: 'Web_AI/104_globe.png'},
     ],
   },
   {
@@ -81,6 +83,7 @@ export const VIA_EXTRA_ICON_GROUPS: ViaExtraIconGroup[] = [
       {id: 83, name: 'ghostty', file: 'Dev_System/083_ghostty.png'},
       {id: 84, name: 'wezterm', file: 'Dev_System/084_wezterm.png'},
       {id: 92, name: 'rescuetime', file: 'Dev_System/092_rescuetime.png'},
+      {id: 106, name: 'mouse', file: 'Dev_System/106_mouse.png'},
     ],
   },
   {
@@ -120,6 +123,7 @@ export const VIA_EXTRA_ICON_GROUPS: ViaExtraIconGroup[] = [
       {id: 73, name: 'reaper', file: 'Creative/073_reaper.png'},
       {id: 74, name: 'plexamp', file: 'Creative/074_plexamp.png'},
       {id: 75, name: 'spotify', file: 'Creative/075_spotify.png'},
+      {id: 107, name: 'youtube-play', file: 'Creative/107_youtube-play.png'},
     ],
   },
   {
@@ -131,6 +135,7 @@ export const VIA_EXTRA_ICON_GROUPS: ViaExtraIconGroup[] = [
       {id: 52, name: 'smile', file: 'Games_Fun/052_smile.png'},
       {id: 102, name: 'steam', file: 'Games_Fun/102_steam.png'},
       {id: 103, name: 'retroarch', file: 'Games_Fun/103_retroarch.png'},
+      {id: 105, name: 'house', file: 'Games_Fun/105_house.png'},
     ],
   },
 ];

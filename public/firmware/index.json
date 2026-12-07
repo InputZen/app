@@ -1,0 +1,29 @@
+{
+  "latest": "buildbox_via_20261207.uf2",
+  "firmware": [
+    {
+      "file": "buildbox_via_20261207.uf2",
+      "version": "FW V261207a",
+      "date": "2026-12-07",
+      "notes": ""
+    },
+    {
+      "file": "buildbox_via_20261206.uf2",
+      "version": "FW V261206c",
+      "date": "2026-12-06",
+      "notes": ""
+    },
+    {
+      "file": "buildbox_via_20261130.uf2",
+      "version": "FW V261130",
+      "date": "2026-11-30",
+      "notes": ""
+    },
+    {
+      "file": "buildbox_via_20261126.uf2",
+      "version": "FW V261101",
+      "date": "2026-11-26",
+      "notes": ""
+    }
+  ]
+}

@@ -24,19 +24,23 @@ import {
   getSelectedKeyboardAPI,
 } from 'src/store/devicesSlice';
 import {
-  getViaExtraBackup,
   getViaExtraCaps,
   restoreViaExtraBackup,
+  createViaExtraBackup,
   saveLayerChanges,
   type ViaExtraBackup,
 } from 'src/store/viaExtraSlice';
-import {store} from 'src/store';
 import {getExpressions, saveMacros} from 'src/store/macrosSlice';
 import {useTranslation} from 'react-i18next';
 import {getSelectedDefinitionName} from 'src/store/definitionNameSlice';
 
 // What to load from a backup file
-type ImportOptions = {keymap: boolean; layers: boolean; macros: boolean};
+type ImportOptions = {
+  keymap: boolean;
+  layers: boolean;
+  macros: boolean;
+  settings: boolean;
+};
 
 type ViaSaveFile = {
   name: string;
@@ -84,6 +88,12 @@ const ImportChoice = styled.label<{$disabled: boolean}>`
   cursor: ${(p) => (p.$disabled ? 'not-allowed' : 'pointer')};
 `;
 
+const ImportNote = styled.div`
+  max-width: 340px;
+  font-size: 14px;
+  color: var(--color_label);
+`;
+
 const ImportButtons = styled.div`
   display: flex;
   gap: 12px;
@@ -118,6 +128,7 @@ export const Pane: FC = () => {
     keymap: true,
     layers: true,
     macros: true,
+    settings: true,
   });
 
   const getEncoderValues = async () => {
@@ -187,7 +198,7 @@ export const Pane: FC = () => {
             ), // TODO: should empty string be empty keycode instead?
         ),
         encoders: encoderValues,
-        viaExtra: getViaExtraBackup(store.getState()),
+        viaExtra: await dispatch(createViaExtraBackup()),
       };
 
       const content = stringify(saveFile);
@@ -306,15 +317,19 @@ export const Pane: FC = () => {
 
     // Names and icons live in the keyboard, not in the keymap: set them last, after
     // any layers were added. A failure here leaves the rest loaded.
-    if (saveFile.viaExtra && (opts.layers || opts.macros)) {
+    let skippedSettings = 0;
+    if (saveFile.viaExtra && (opts.layers || opts.macros || opts.settings)) {
       try {
-        await dispatch(
+        const result = await dispatch(
           restoreViaExtraBackup({
             layerNames: opts.layers ? saveFile.viaExtra.layerNames : undefined,
             layerIcons: opts.layers ? saveFile.viaExtra.layerIcons : undefined,
+            iconCount: saveFile.viaExtra.iconCount,
             macroNames: opts.macros ? saveFile.viaExtra.macroNames : undefined,
+            settings: opts.settings ? saveFile.viaExtra.settings : undefined,
           }),
         );
+        skippedSettings = result.skippedSettings;
       } catch (e) {
         setErrorMessage(
           t(
@@ -359,12 +374,21 @@ export const Pane: FC = () => {
       opts.keymap && t('layout'),
       opts.layers && t('layers'),
       opts.macros && t('macros'),
+      opts.settings && t('settings'),
     ].filter(Boolean) as string[];
     const what =
       parts.length > 1
         ? `${parts.slice(0, -1).join(', ')} ${t('and')} ${parts[parts.length - 1]}`
         : parts[0];
-    setSuccessMessage(t('Successfully updated {{what}}!', {what}));
+    setSuccessMessage(
+      t('Successfully updated {{what}}!', {what}) +
+        (skippedSettings > 0
+          ? ' ' +
+            t('{{count}} settings were skipped (this keyboard does not have them).', {
+              count: skippedSettings,
+            })
+          : ''),
+    );
   };
 
   // Reads the file and checks it; the person then picks what to load
@@ -423,6 +447,7 @@ export const Pane: FC = () => {
           macros.isFeatureSupported &&
           (!!saveFile.macros ||
             !!(viaExtraCaps?.hasMacroNames && extra?.macroNames)),
+        settings: !!(viaExtraCaps?.hasSettings && extra?.settings?.length),
       };
       setImportOptions({...available});
       setPendingFile({saveFile, available});
@@ -469,6 +494,7 @@ export const Pane: FC = () => {
                       ['keymap', t('Layout & keymap')],
                       ['layers', t('Layers')],
                       ['macros', t('Macros')],
+                      ['settings', t('Settings')],
                     ] as const
                   ).map(([key, label]) => (
                     <ImportChoice
@@ -490,12 +516,23 @@ export const Pane: FC = () => {
                     </ImportChoice>
                   ))}
                 </ImportChoices>
+                {importOptions.settings &&
+                  pendingFile.saveFile.viaExtra?.settings?.some(
+                    (s) => s.name === 'SHOW_TUTORIAL' && s.value === 1,
+                  ) && (
+                    <ImportNote>
+                      {t(
+                        'This file asks for the first-boot tutorial: it will run again at the next boot.',
+                      )}
+                    </ImportNote>
+                  )}
                 <ImportButtons>
                   <AccentButton
                     disabled={
                       !importOptions.keymap &&
                       !importOptions.layers &&
-                      !importOptions.macros
+                      !importOptions.macros &&
+                      !importOptions.settings
                     }
                     onClick={confirmImport}
                   >
