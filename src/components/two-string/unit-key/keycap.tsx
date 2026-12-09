@@ -75,9 +75,10 @@ const wrapText = (
   return lines;
 };
 
-// BuildBox macro names: centred, wrapped onto up to 3 lines and shrunk until
-// they fit the keycap face. Returns true if the name still doesn't fit.
-const paintMacroNameLabel = (
+// BuildBox labels (macro names, and every key in the BuildBox render): centred,
+// wrapped onto up to 3 lines and shrunk until they fit the keycap face. A "\n"
+// in the text forces a line break. Returns true if the text still doesn't fit.
+const paintFittedLabel = (
   context: CanvasRenderingContext2D,
   canvasWidth: number,
   canvasHeight: number,
@@ -99,7 +100,7 @@ const paintMacroNameLabel = (
   let lines: string[] = [];
   for (; fontSize >= 8; fontSize--) {
     context.font = `bold ${fontSize}px ${fontFamily}`;
-    lines = wrapText(context, text, maxWidth);
+    lines = wrapLines(context, text, maxWidth);
     // Shrink before splitting a word across lines ("PLAY PAUS E")
     const wordsFit = text
       .split(/\s+/)
@@ -117,7 +118,7 @@ const paintMacroNameLabel = (
     // Too long even at the smallest size: allow splitting words, then clip
     fontSize = 8;
     context.font = `bold ${fontSize}px ${fontFamily}`;
-    lines = wrapText(context, text, maxWidth).slice(0, maxLines);
+    lines = wrapLines(context, text, maxWidth).slice(0, maxLines);
   }
   const lineHeight = fontSize * 1.05;
   const top = (canvasHeight - lines.length * lineHeight) / 2;
@@ -128,6 +129,12 @@ const paintMacroNameLabel = (
   });
   return overflows;
 };
+
+const wrapLines = (
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+) => text.split('\n').flatMap((part) => wrapText(context, part, maxWidth));
 
 const paintDebugLines = (canvas: HTMLCanvasElement) => {
   const context = canvas.getContext('2d');
@@ -181,13 +188,13 @@ const paintKeycapLabel = (
 
   context.fillStyle = legendColor;
   if (label === undefined) {
-  } else if (label.macroName) {
-    return paintMacroNameLabel(
+  } else if (label.macroName || typeof label.fitText === 'string') {
+    return paintFittedLabel(
       context,
       canvasWidth,
       canvasHeight,
       fontFamily,
-      label.label,
+      label.fitText ?? label.label,
     );
   } else if (label.topLabel && label.bottomLabel) {
     let fontSize = 16;

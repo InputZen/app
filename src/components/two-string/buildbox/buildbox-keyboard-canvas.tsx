@@ -243,6 +243,9 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
       () => getKeysKeys(props, palette, dispatch, getPosition),
       [keys, palette, props.onKeycapPointerDown, props.onKeycapPointerOver],
     );
+    // Every key uses the BuildBox label rules (see paintFittedLabel in
+    // keycap.tsx): one size that fits 5 characters a line, centred, shrunk
+    // only when needed. Two-legend keys ("!" over "1") keep their two lines.
     const labels = useMemo(
       () =>
         getLabels(
@@ -254,6 +257,21 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
           macroNames,
         ),
       [keys, props.matrixKeycodes, macros, definition, keycodeLUT, macroNames],
+    );
+    const fittedLabels = useMemo(
+      () =>
+        labels.map((label: any) =>
+          !label || label.macroName
+            ? label
+            : {
+                ...label,
+                key: `fit:${label.key}`, // keycaps redraw when the key changes
+                fitText: label.topLabel
+                  ? `${label.topLabel}\n${label.bottomLabel}`
+                  : label.label,
+              },
+        ),
+      [labels],
     );
 
     const keyInfo = useCallback(
@@ -319,7 +337,7 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
             props,
             keysKeys,
             selectedKeyIndex,
-            labels,
+            fittedLabels,
             skipFontCheck,
           );
           return <Keycap {...getComboKeyProps(k)} {...shared} />;
@@ -327,7 +345,7 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
       [
         keys,
         selectedKeyIndex,
-        labels,
+        fittedLabels,
         props.pressedKeys,
         selectable,
         palette,
