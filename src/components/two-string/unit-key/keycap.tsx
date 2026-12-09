@@ -87,7 +87,15 @@ const paintMacroNameLabel = (
   const margin = 2;
   const maxWidth = canvasWidth - margin * 2;
   const maxLines = 3;
+  // The BuildBox LCD fits 5 characters per line, so names start at the size
+  // where 5 characters fit and only shrink when a word is longer than that.
   let fontSize = 13;
+  for (; fontSize > 8; fontSize--) {
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    if (context.measureText('NNNNN').width <= maxWidth) {
+      break;
+    }
+  }
   let lines: string[] = [];
   for (; fontSize >= 8; fontSize--) {
     context.font = `bold ${fontSize}px ${fontFamily}`;

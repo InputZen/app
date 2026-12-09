@@ -10,7 +10,7 @@ import {
 } from 'src/store/viaExtraSlice';
 import {BUILTIN_LAYER_NAMES} from 'src/utils/via-extra';
 import {viaExtraIconUrl} from 'src/utils/via-extra-icons';
-import styled from 'styled-components';
+import styled, {createGlobalStyle} from 'styled-components';
 import {BuildBoxGeometry} from './buildbox-layout';
 
 const Bezel = styled.div`
@@ -36,23 +36,39 @@ const Lcd = styled.div`
   user-select: none;
 `;
 
+// The device's layer font (Nanoplex), rebuilt from the firmware's own glyph
+// bitmaps (nanoplex32.qff) so it draws the same pixels as the LCD.
+const NanoplexFont = createGlobalStyle`
+  @font-face {
+    font-family: 'BuildBox Nanoplex';
+    src: url('${import.meta.env.BASE_URL}fonts/buildbox-nanoplex.woff2')
+      format('woff2');
+    font-display: block;
+  }
+`;
+
+// White box with rounded corners, as on the device (WIDGET_LAYER_BG HSV_WHITE,
+// WIDGET_LAYER_CORNER 5 on a 25 px tall box)
 const LayerBar = styled.div`
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 8px 6px;
-  border-bottom: 1px solid rgb(124 58 237 / 55%);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  gap: 4px;
+  margin: 4px 4px 0;
+  height: 20px;
+  padding: 0 5px 0 3px;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #000000;
+  font-family: 'BuildBox Nanoplex', 'Fira Code', ui-monospace, monospace;
+  font-size: 10px;
+  line-height: 1;
   white-space: nowrap;
+  -webkit-font-smoothing: none;
 `;
 
 const LayerIcon = styled.img`
-  width: 18px;
-  height: 18px;
-  image-rendering: auto;
+  width: 16px;
+  height: 16px;
   flex: none;
 `;
 
@@ -60,11 +76,11 @@ const LayerName = styled.span`
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1;
+  text-align: center;
 `;
 
 const LayerNumber = styled.span`
-  color: #a78bfa;
-  font-size: 9px;
+  color: #6d28d9;
   flex: none;
 `;
 
@@ -137,6 +153,7 @@ export const BuildBoxScreen: React.FC<{
         height: screen.height,
       }}
     >
+      <NanoplexFont />
       <Lcd>
         <LayerBar>
           {iconUrl && <LayerIcon src={iconUrl} alt="" />}

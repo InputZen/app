@@ -49,8 +49,11 @@ const Body = styled.div`
   position: relative;
   box-sizing: border-box;
   background: linear-gradient(160deg, #303033 0%, #262628 45%, #212123 100%);
-  box-shadow: var(--box-shadow-keyboard), inset 0 0 0 1px rgb(255 255 255 / 6%),
-    inset 0 0 0 6px #232325, inset 0 1px 0 6px rgb(255 255 255 / 4%);
+  /* underglow: the dial ring's purple, reflected on the desk around the case */
+  box-shadow: 0 0 14px 2px rgb(168 85 247 / 45%),
+    0 0 36px 8px rgb(168 85 247 / 22%), var(--box-shadow-keyboard),
+    inset 0 0 0 1px rgb(255 255 255 / 6%), inset 0 0 0 6px #232325,
+    inset 0 1px 0 6px rgb(255 255 255 / 4%);
 `;
 
 const KeysTray = styled.div`
