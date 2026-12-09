@@ -55,9 +55,12 @@ const Body = styled.div`
   box-sizing: border-box;
   background: linear-gradient(160deg, #303033 0%, #262628 45%, #212123 100%);
   /* underglow: the dial ring's purple, reflected on the desk around the case */
-  box-shadow: 0 0 14px 2px rgb(168 85 247 / 45%),
-    0 0 36px 8px rgb(168 85 247 / 22%), var(--box-shadow-keyboard),
-    inset 0 0 0 1px rgb(255 255 255 / 6%), inset 0 0 0 6px #232325,
+  box-shadow:
+    0 0 14px 2px rgb(168 85 247 / 45%),
+    0 0 36px 8px rgb(168 85 247 / 22%),
+    var(--box-shadow-keyboard),
+    inset 0 0 0 1px rgb(255 255 255 / 6%),
+    inset 0 0 0 6px #232325,
     inset 0 1px 0 6px rgb(255 255 255 / 4%);
 `;
 
@@ -67,7 +70,9 @@ const KeysTray = styled.div`
   padding: 3px;
   border-radius: 3px;
   background: #18181a;
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 5%);
+  box-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 70%),
+    0 1px 0 rgb(255 255 255 / 5%);
 `;
 
 const KeysLayer = styled.div`
@@ -81,7 +86,8 @@ const DialRing = styled.div`
   background: #141416;
   border-style: solid;
   border-color: #b98cff;
-  box-shadow: 0 0 10px 1px rgb(168 85 247 / 55%),
+  box-shadow:
+    0 0 10px 1px rgb(168 85 247 / 55%),
     inset 0 0 6px 1px rgb(168 85 247 / 45%);
   pointer-events: none;
 `;
@@ -99,11 +105,17 @@ const Knob = styled.div<{$interactive: boolean; $selected: boolean}>`
     #18181a 80%,
     #121214 100%
   );
-  box-shadow: 0 0 0 1.5px #0b0b0c, 0 3px 6px rgb(0 0 0 / 65%),
-    inset 0 1px 0 rgb(255 255 255 / 14%), inset 0 0 0 2px rgb(255 255 255 / 4%),
-    inset 0 -3px 5px rgb(0 0 0 / 45%) ${(p) => (p.$selected ? ', 0 0 0 3px #ffffff' : '')};
+  box-shadow:
+    0 0 0 1.5px #0b0b0c,
+    0 3px 6px rgb(0 0 0 / 65%),
+    inset 0 1px 0 rgb(255 255 255 / 14%),
+    inset 0 0 0 2px rgb(255 255 255 / 4%),
+    inset 0 -3px 5px rgb(0 0 0 / 45%)
+      ${(p) => (p.$selected ? ', 0 0 0 3px #ffffff' : '')};
   cursor: ${(p) => (p.$interactive ? 'pointer' : 'default')};
-  transition: transform 0.15s ease-out, filter 0.15s ease-out;
+  transition:
+    transform 0.15s ease-out,
+    filter 0.15s ease-out;
   ${(p) =>
     p.$selected ? 'animation: .75s infinite alternate select-glow;' : ''}
   &:hover > div {
@@ -121,7 +133,9 @@ const Dimple = styled.div`
   position: absolute;
   border-radius: 50%;
   background: radial-gradient(circle at 55% 65%, #2c2c2f 0%, #131315 75%);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 7%);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 80%),
+    0 1px 0 rgb(255 255 255 / 7%);
 `;
 
 const RedButton = styled.div`
@@ -133,7 +147,9 @@ const RedButton = styled.div`
     #f23f46 55%,
     #c9252c 100%
   );
-  box-shadow: 0 0 0 2px #121213, 0 2px 3px rgb(0 0 0 / 50%);
+  box-shadow:
+    0 0 0 2px #121213,
+    0 2px 3px rgb(0 0 0 / 50%);
 `;
 
 // VIA's selected-key pulse is a brightness change, which hardly shows on dark
@@ -395,8 +411,8 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
               mode === DisplayMode.Test
                 ? 'Press a key to test'
                 : mode === DisplayMode.Configure && selectable
-                ? 'Pick a key to edit'
-                : 'BuildBox'
+                  ? 'Pick a key to edit'
+                  : 'BuildBox'
             }
           />
         )}

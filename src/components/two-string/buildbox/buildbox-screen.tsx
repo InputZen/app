@@ -19,7 +19,9 @@ const Bezel = styled.div`
   padding: 3px;
   border-radius: 3px;
   background: #121214;
-  box-shadow: 0 0 0 1px #3a3a3e, inset 0 1px 2px rgb(0 0 0 / 60%);
+  box-shadow:
+    0 0 0 1px #3a3a3e,
+    inset 0 1px 2px rgb(0 0 0 / 60%);
 `;
 
 const Lcd = styled.div`

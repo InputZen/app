@@ -24,6 +24,7 @@ import * as Debug from './configure-panes/debug';
 import * as RotaryEncoder from './configure-panes/custom/satisfaction75';
 import {makeCustomMenus} from './configure-panes/custom/menu-generator';
 import {LayerControl} from './configure-panes/layer-control';
+import {LayerSelector} from '../two-string/buildbox/buildbox-layer-tabs';
 import {Badge} from './configure-panes/badge';
 import {HostKeyboardLayoutBadge} from './configure-panes/host-keyboard-layout-badge';
 import {AccentButtonLarge} from '../inputs/accent-button';
@@ -310,7 +311,7 @@ const ConfigureGrid = () => {
         }}
       >
         <div style={{pointerEvents: 'all'}}>
-          <LayerControl />
+          <LayerSelector fallback={LayerControl} />
 
           <BadgeRow>
             <HostKeyboardLayoutBadge />
