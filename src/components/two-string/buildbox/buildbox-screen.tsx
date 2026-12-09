@@ -34,6 +34,7 @@ const Lcd = styled.div`
   flex-direction: column;
   overflow: hidden;
   user-select: none;
+  white-space: normal; /* VIA's canvas container sets nowrap */
 `;
 
 // The device's layer font (Nanoplex), rebuilt from the firmware's own glyph
@@ -73,6 +74,7 @@ const LayerIcon = styled.img`
 `;
 
 const LayerName = styled.span`
+  text-transform: uppercase; /* the device always shows layer names in capitals */
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1;

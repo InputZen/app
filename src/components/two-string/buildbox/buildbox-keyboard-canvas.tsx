@@ -11,6 +11,7 @@ import {getSelectedKey} from 'src/store/keymapSlice';
 import {getExpressions} from 'src/store/macrosSlice';
 import {getHostKeyboardLayout} from 'src/store/settingsSlice';
 import {getViaExtraMacroNames} from 'src/store/viaExtraSlice';
+import {TestKeyState} from 'src/types/types';
 import {
   DisplayMode,
   KeyboardCanvasContentProps,
@@ -43,7 +44,6 @@ const BUILDBOX_PALETTE = {
   [KeyColorType.Mod]: {c: '#45454b', t: '#ffffff'},
   [KeyColorType.Accent]: {c: '#45454b', t: '#ffffff'},
 };
-const DIAL_COLOR = {c: '#232326', t: '#ffffff'};
 
 const Body = styled.div`
   position: relative;
@@ -79,6 +79,44 @@ const DialRing = styled.div`
   box-shadow: 0 0 10px 1px rgb(168 85 247 / 55%),
     inset 0 0 6px 1px rgb(168 85 247 / 45%);
   pointer-events: none;
+`;
+
+// Smooth dial with a finger dimple, like the real one (VIA's own encoder is a
+// knurled disc). The rim highlight and drop shadow keep its edge readable.
+const Knob = styled.div<{$interactive: boolean; $selected: boolean}>`
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 30%,
+    #333336 0%,
+    #222225 45%,
+    #18181a 80%,
+    #121214 100%
+  );
+  box-shadow: 0 0 0 1.5px #0b0b0c, 0 3px 6px rgb(0 0 0 / 65%),
+    inset 0 1px 0 rgb(255 255 255 / 14%), inset 0 0 0 2px rgb(255 255 255 / 4%),
+    inset 0 -3px 5px rgb(0 0 0 / 45%) ${(p) => (p.$selected ? ', 0 0 0 3px #ffffff' : '')};
+  cursor: ${(p) => (p.$interactive ? 'pointer' : 'default')};
+  transition: transform 0.15s ease-out, filter 0.15s ease-out;
+  ${(p) =>
+    p.$selected ? 'animation: .75s infinite alternate select-glow;' : ''}
+  &:hover > div {
+    transform: rotate(${(p) => (p.$interactive ? 100 : 0)}deg);
+  }
+`;
+
+const KnobRotor = styled.div`
+  position: absolute;
+  inset: 0;
+  transition: transform 0.5s ease-out;
+`;
+
+const Dimple = styled.div`
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 55% 65%, #2c2c2f 0%, #131315 75%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 80%), 0 1px 0 rgb(255 255 255 / 7%);
 `;
 
 const RedButton = styled.div`
@@ -252,8 +290,8 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
     const elems = useMemo(
       () =>
         keys.map((k, i) => {
-          if (k.d) {
-            return null;
+          if (k.d || k.ei !== undefined) {
+            return null; // the dial is drawn by <Knob> below
           }
           const shared = getKeycapSharedProps(
             k,
@@ -264,15 +302,7 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
             labels,
             skipFontCheck,
           );
-          return (
-            <Keycap
-              {...getComboKeyProps(k)}
-              {...shared}
-              color={
-                k.ei !== undefined && !keyColors ? DIAL_COLOR : shared.color
-              }
-            />
-          );
+          return <Keycap {...getComboKeyProps(k)} {...shared} />;
         }),
       [
         keys,
@@ -295,6 +325,15 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
       height,
     } = BuildBoxGeometry;
     const ringSize = dial.ringRadius * 2;
+    const knobSize = dial.knobUnits * CSSVarObject.keyWidth;
+    const dimpleSize = Math.round(knobSize * 0.17);
+    const encoderIndex = keys.findIndex((k) => !k.d && k.ei !== undefined);
+    const knobInteractive =
+      encoderIndex >= 0 && !!selectable && mode === DisplayMode.Configure;
+    const knobPressed =
+      mode === DisplayMode.Test &&
+      encoderIndex >= 0 &&
+      props.pressedKeys?.[encoderIndex] === TestKeyState.KeyDown;
     const buttonTitles = (definition.customKeycodes || [])
       .slice(0, 2)
       .map((k) => k?.title || k?.name);
@@ -331,6 +370,36 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
             borderWidth: dial.ringWidth,
           }}
         />
+        <Knob
+          $interactive={knobInteractive}
+          $selected={knobInteractive && selectedKeyIndex === encoderIndex}
+          title={
+            knobInteractive ? 'Dial: press, turn left, turn right' : undefined
+          }
+          onClick={(evt) =>
+            knobInteractive &&
+            keysKeys.coords[encoderIndex].onClick(evt, encoderIndex)
+          }
+          style={{
+            left: dial.centerX - knobSize / 2,
+            top: dial.centerY - knobSize / 2,
+            width: knobSize,
+            height: knobSize,
+            transform: knobPressed ? 'scale(0.96)' : undefined,
+            filter: knobPressed ? 'brightness(0.8)' : undefined,
+          }}
+        >
+          <KnobRotor>
+            <Dimple
+              style={{
+                width: dimpleSize,
+                height: dimpleSize,
+                left: knobSize * 0.87 - dimpleSize / 2,
+                top: knobSize / 2 - dimpleSize / 2,
+              }}
+            />
+          </KnobRotor>
+        </Knob>
         {[buttons.leftX, buttons.rightX].map((x, i) => (
           <RedButton
             key={i}
