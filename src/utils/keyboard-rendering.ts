@@ -456,6 +456,7 @@ export const getLabel = (
   basicKeyToByte: Record<string, number>,
   byteToKey: Record<number, string>,
   keycodeLUT?: Record<string, {name: string; title?: string}>,
+  macroNames?: string[],
 ) => {
   let label: string = '';
   let size: number = 1.0;
@@ -490,6 +491,20 @@ export const getLabel = (
     const macroKeycodeIdx = getMacroKeycodeIndex(keycodeByte, basicKeyToByte);
     macroExpression = macroExpressions[macroKeycodeIdx];
     tooltipLabel = macroExpression || '';
+    // BuildBox (via_extra): show the user's macro name instead of "M0", "M1"...
+    const macroName = macroNames?.[macroKeycodeIdx]?.trim();
+    if (macroName) {
+      return {
+        label: macroName,
+        centerLabel: macroName,
+        macroName: true,
+        tooltipLabel: `M${macroKeycodeIdx}: ${macroName}`,
+        macroExpression,
+        key: `M${macroKeycodeIdx}:${macroName}` + (macroExpression || ''),
+        size: size,
+        offset: offset,
+      };
+    }
   }
 
   if (isAlpha(label) || isNumpadNumber(label)) {
