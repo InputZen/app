@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {faPlus} from '@fortawesome/free-solid-svg-icons';
 import styled from 'styled-components';
 import ChippyLoader from '../chippy-loader';
@@ -38,6 +38,7 @@ import {
 import {useDispatch} from 'react-redux';
 import {reloadConnectedDevices} from 'src/store/devicesThunks';
 import {getV3MenuComponents} from 'src/store/menusSlice';
+import {isSameMenuLabel, registerMenuOpener} from 'src/utils/menu-navigation';
 import {getIsMacroFeatureSupported} from 'src/store/macrosSlice';
 import {getConnectedDevices, getSupportedIds} from 'src/store/devicesSlice';
 import {isElectron} from 'src/utils/running-context';
@@ -265,6 +266,25 @@ const ConfigureGrid = () => {
   const KeyboardRows = getRowsForKeyboard();
   const SelectedPane = KeyboardRows[selectedRow]?.Pane;
   const selectedTitle = KeyboardRows[selectedRow]?.Title;
+
+  // Lets other parts of the app open a menu here by its title
+  // (the BuildBox dial in the 2D render opens BUILDBOX CONFIGS > Knob)
+  const rowsRef = useRef(KeyboardRows);
+  rowsRef.current = KeyboardRows;
+  useEffect(
+    () =>
+      registerMenuOpener((menu) => {
+        const idx = rowsRef.current.findIndex(({Title}) =>
+          isSameMenuLabel(Title, menu),
+        );
+        if (idx < 0) {
+          return false;
+        }
+        setRow(idx);
+        return true;
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (selectedTitle !== 'Keymap') {

@@ -107,6 +107,19 @@ const KeyName = styled.div`
   overflow: hidden;
 `;
 
+// Macro slot (M0, M1...) on the same line as the macro's custom name
+const MacroTag = styled.span`
+  margin-left: 6px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #7c3aed;
+  color: #ffffff;
+  font-family: 'Fira Code', ui-monospace, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  vertical-align: 2px;
+`;
+
 const KeyDetail = styled.div`
   font-family: 'Fira Code', ui-monospace, Menlo, monospace;
   font-size: 8px;
@@ -127,7 +140,7 @@ const Hint = styled.div`
   text-align: center;
 `;
 
-export type ScreenKeyInfo = {name: string; detail?: string};
+export type ScreenKeyInfo = {name: string; tag?: string; detail?: string};
 
 export const BuildBoxScreen: React.FC<{
   keyInfo: (keyIndex: number) => ScreenKeyInfo | null;
@@ -165,7 +178,10 @@ export const BuildBoxScreen: React.FC<{
         <Body>
           {info ? (
             <>
-              <KeyName>{info.name}</KeyName>
+              <KeyName>
+                {info.name}
+                {info.tag && <MacroTag>{info.tag}</MacroTag>}
+              </KeyName>
               {info.detail && <KeyDetail>{info.detail}</KeyDetail>}
             </>
           ) : (

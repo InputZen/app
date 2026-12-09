@@ -20,6 +20,11 @@ import {
 } from 'src/types/keyboard-rendering';
 import {CSSVarObject, getComboKeyProps} from 'src/utils/keyboard-rendering';
 import {keymapExtras} from 'src/utils/keymap-extras';
+import {
+  isSameMenuLabel,
+  MenuTarget,
+  openConfigureMenu,
+} from 'src/utils/menu-navigation';
 import {useSkipFontCheck} from 'src/utils/use-skip-font-check';
 import {getRGB} from 'src/utils/color-math';
 import {Color} from 'three';
@@ -143,6 +148,23 @@ const SelectedOutline = styled.div`
   z-index: 2;
 `;
 
+// The definition's menu page for the dial: an item labelled "Knob" inside a
+// keyboard menu (BUILDBOX CONFIGS > Knob in the BuildBox definition)
+const findKnobMenu = (definition: any): MenuTarget | undefined => {
+  for (const menu of definition?.menus ?? []) {
+    const item =
+      typeof menu === 'object' &&
+      (menu.content ?? []).find(
+        (c: any) =>
+          typeof c?.label === 'string' && isSameMenuLabel(c.label, 'Knob'),
+      );
+    if (item) {
+      return {menu: menu.label, item: item.label};
+    }
+  }
+  return undefined;
+};
+
 const getRGBPalette = (keyColors: number[][]) =>
   keyColors.map(([hue, sat]) => {
     const rgbStr = getRGB({
@@ -254,11 +276,9 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
           '';
         return {
           name,
-          detail: label.macroName
-            ? `${label.tooltipLabel?.split(':')[0]}  ${
-                label.macroExpression || ''
-              }`
-            : label.macroExpression,
+          // "M2": the macro's slot, shown highlighted next to its custom name
+          tag: label.macroName ? label.tooltipLabel?.split(':')[0] : undefined,
+          detail: label.macroExpression,
         };
       },
       [labels, keys, props.matrixKeycodes],
@@ -328,6 +348,7 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
     const knobSize = dial.knobUnits * CSSVarObject.keyWidth;
     const dimpleSize = Math.round(knobSize * 0.17);
     const encoderIndex = keys.findIndex((k) => !k.d && k.ei !== undefined);
+    const knobMenu = findKnobMenu(definition);
     const knobInteractive =
       encoderIndex >= 0 && !!selectable && mode === DisplayMode.Configure;
     const knobPressed =
@@ -373,13 +394,18 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
         <Knob
           $interactive={knobInteractive}
           $selected={knobInteractive && selectedKeyIndex === encoderIndex}
-          title={
-            knobInteractive ? 'Dial: press, turn left, turn right' : undefined
-          }
-          onClick={(evt) =>
-            knobInteractive &&
-            keysKeys.coords[encoderIndex].onClick(evt, encoderIndex)
-          }
+          title={knobInteractive ? 'Dial settings' : undefined}
+          onClick={(evt) => {
+            if (!knobInteractive) {
+              return;
+            }
+            evt.stopPropagation();
+            // Dial settings live in the definition's BUILDBOX CONFIGS > Knob
+            // page; without it, fall back to VIA's encoder keymap pane.
+            if (!(knobMenu && openConfigureMenu(knobMenu))) {
+              keysKeys.coords[encoderIndex].onClick(evt, encoderIndex);
+            }
+          }}
           style={{
             left: dial.centerX - knobSize / 2,
             top: dial.centerY - knobSize / 2,
