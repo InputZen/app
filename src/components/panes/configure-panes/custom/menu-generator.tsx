@@ -5,7 +5,7 @@ import {
   faLightbulb,
   faMicrochip,
 } from '@fortawesome/free-solid-svg-icons';
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import styled from 'styled-components';
 import {
   OverflowCell,
@@ -26,6 +26,11 @@ import type {
 } from '@the-via/reader';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getSelectedDefinition} from 'src/store/definitionsSlice';
+import {
+  isSameMenuLabel,
+  onMenuItemRequest,
+  takeRequestedMenuItem,
+} from 'src/utils/menu-navigation';
 import {
   getSelectedCustomMenuData,
   getCustomRangeControls,
@@ -200,8 +205,27 @@ export const Pane: React.FC<Props> = (props: any) => {
 
   const menus = categoryGenerator(childProps, t);
 
+  // A sub-page can be requested from elsewhere (see utils/menu-navigation)
+  const findMenu = (label?: string) =>
+    label
+      ? menus.find((menu) => !menu.isHidden && isSameMenuLabel(menu.label, label))
+      : undefined;
   const [selectedCategory, setSelectedCategory] = useState(
-    menus[0] || {label: '', Menu: () => <div />},
+    () =>
+      findMenu(takeRequestedMenuItem(props.viaMenu?.label ?? '')) ||
+      menus[0] || {label: '', Menu: () => <div />},
+  );
+  const findMenuRef = useRef(findMenu);
+  findMenuRef.current = findMenu;
+  useEffect(
+    () =>
+      onMenuItemRequest(props.viaMenu?.label ?? '', (item) => {
+        const menu = findMenuRef.current(item);
+        if (menu) {
+          setSelectedCategory(menu);
+        }
+      }),
+    [props.viaMenu?.label],
   );
   const SelectedMenu = selectedCategory.Menu;
 

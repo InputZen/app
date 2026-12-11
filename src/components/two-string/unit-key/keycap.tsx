@@ -22,15 +22,119 @@ import {
 const getMacroData = ({
   macroExpression,
   label,
+  macroName,
 }: {
   macroExpression?: string;
   label: string;
+  macroName?: boolean;
 }) =>
-  label && label.length > 15
+  macroName && macroExpression
+    ? macroExpression
+    : label && label.length > 15
     ? label
     : macroExpression && macroExpression.length
     ? macroExpression
     : null;
+
+// Splits text into lines no wider than maxWidth, breaking inside a word only
+// when the word alone is too wide.
+const wrapText = (
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+) => {
+  const lines: string[] = [];
+  let line = '';
+  const pushWord = (word: string) => {
+    const candidate = line ? `${line} ${word}` : word;
+    if (context.measureText(candidate).width <= maxWidth) {
+      line = candidate;
+      return;
+    }
+    if (line) {
+      lines.push(line);
+      line = '';
+    }
+    if (context.measureText(word).width <= maxWidth) {
+      line = word;
+      return;
+    }
+    // Word wider than the face: break it by characters
+    for (const char of word) {
+      if (line && context.measureText(line + char).width > maxWidth) {
+        lines.push(line);
+        line = '';
+      }
+      line += char;
+    }
+  };
+  text.split(/\s+/).filter(Boolean).forEach(pushWord);
+  if (line) {
+    lines.push(line);
+  }
+  return lines;
+};
+
+// BuildBox labels (macro names, and every key in the BuildBox render): centred,
+// wrapped onto up to 3 lines and shrunk until they fit the keycap face. A "\n"
+// in the text forces a line break. Returns true if the text still doesn't fit.
+const paintFittedLabel = (
+  context: CanvasRenderingContext2D,
+  canvasWidth: number,
+  canvasHeight: number,
+  fontFamily: string,
+  text: string,
+) => {
+  const margin = 2;
+  const maxWidth = canvasWidth - margin * 2;
+  const maxLines = 3;
+  // The BuildBox LCD fits 5 characters per line, so names start at the size
+  // where 5 characters fit and only shrink when a word is longer than that.
+  let fontSize = 13;
+  for (; fontSize > 8; fontSize--) {
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    if (context.measureText('NNNNN').width <= maxWidth) {
+      break;
+    }
+  }
+  let lines: string[] = [];
+  for (; fontSize >= 8; fontSize--) {
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    lines = wrapLines(context, text, maxWidth);
+    // Shrink before splitting a word across lines ("PLAY PAUS E")
+    const wordsFit = text
+      .split(/\s+/)
+      .every((word) => context.measureText(word).width <= maxWidth);
+    if (
+      wordsFit &&
+      lines.length <= maxLines &&
+      lines.length * fontSize * 1.05 <= canvasHeight
+    ) {
+      break;
+    }
+  }
+  const overflows = fontSize < 8;
+  if (overflows) {
+    // Too long even at the smallest size: allow splitting words, then clip
+    fontSize = 8;
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    lines = wrapLines(context, text, maxWidth).slice(0, maxLines);
+  }
+  const lineHeight = fontSize * 1.05;
+  const top = (canvasHeight - lines.length * lineHeight) / 2;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  lines.forEach((line, i) => {
+    context.fillText(line, canvasWidth / 2, top + lineHeight * (i + 0.5));
+  });
+  return overflows;
+};
+
+const wrapLines = (
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+) => text.split('\n').flatMap((part) => wrapText(context, part, maxWidth));
 
 const paintDebugLines = (canvas: HTMLCanvasElement) => {
   const context = canvas.getContext('2d');
@@ -84,6 +188,14 @@ const paintKeycapLabel = (
 
   context.fillStyle = legendColor;
   if (label === undefined) {
+  } else if (label.macroName || typeof label.fitText === 'string') {
+    return paintFittedLabel(
+      context,
+      canvasWidth,
+      canvasHeight,
+      fontFamily,
+      label.fitText ?? label.label,
+    );
   } else if (label.topLabel && label.bottomLabel) {
     let fontSize = 16;
     let fontHeight = 0.75 * fontSize;

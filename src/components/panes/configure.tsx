@@ -1,4 +1,4 @@
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {faPlus} from '@fortawesome/free-solid-svg-icons';
 import styled from 'styled-components';
 import ChippyLoader from '../chippy-loader';
@@ -24,6 +24,7 @@ import * as Debug from './configure-panes/debug';
 import * as RotaryEncoder from './configure-panes/custom/satisfaction75';
 import {makeCustomMenus} from './configure-panes/custom/menu-generator';
 import {LayerControl} from './configure-panes/layer-control';
+import {LayerSelector} from '../two-string/buildbox/buildbox-layer-tabs';
 import {Badge} from './configure-panes/badge';
 import {HostKeyboardLayoutBadge} from './configure-panes/host-keyboard-layout-badge';
 import {AccentButtonLarge} from '../inputs/accent-button';
@@ -38,6 +39,7 @@ import {
 import {useDispatch} from 'react-redux';
 import {reloadConnectedDevices} from 'src/store/devicesThunks';
 import {getV3MenuComponents} from 'src/store/menusSlice';
+import {isSameMenuLabel, registerMenuOpener} from 'src/utils/menu-navigation';
 import {getIsMacroFeatureSupported} from 'src/store/macrosSlice';
 import {getConnectedDevices, getSupportedIds} from 'src/store/devicesSlice';
 import {isElectron} from 'src/utils/running-context';
@@ -266,6 +268,25 @@ const ConfigureGrid = () => {
   const SelectedPane = KeyboardRows[selectedRow]?.Pane;
   const selectedTitle = KeyboardRows[selectedRow]?.Title;
 
+  // Lets other parts of the app open a menu here by its title
+  // (the BuildBox dial in the 2D render opens BUILDBOX CONFIGS > Knob)
+  const rowsRef = useRef(KeyboardRows);
+  rowsRef.current = KeyboardRows;
+  useEffect(
+    () =>
+      registerMenuOpener((menu) => {
+        const idx = rowsRef.current.findIndex(({Title}) =>
+          isSameMenuLabel(Title, menu),
+        );
+        if (idx < 0) {
+          return false;
+        }
+        setRow(idx);
+        return true;
+      }),
+    [],
+  );
+
   useEffect(() => {
     if (selectedTitle !== 'Keymap') {
       dispatch(setConfigureKeyboardIsSelectable(false));
@@ -290,7 +311,7 @@ const ConfigureGrid = () => {
         }}
       >
         <div style={{pointerEvents: 'all'}}>
-          <LayerControl />
+          <LayerSelector fallback={LayerControl} />
 
           <BadgeRow>
             <HostKeyboardLayoutBadge />
