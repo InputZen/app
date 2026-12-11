@@ -2,7 +2,7 @@ import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 import type {KeyboardAPI} from 'src/utils/keyboard-api';
 import {reloadKeymapFromDevice} from './keymapSlice';
 import {
-  BUILTIN_LAYER_NAMES,
+  isBuiltinLayerName,
   sanitizeName,
   ViaExtraError,
   ViaExtraSetting,
@@ -152,6 +152,21 @@ const saveAll = async (
   dispatch(setLayersPending(false));
 };
 
+// Thrown by a single change (a name, an icon, a setting) while layers are added or removed
+// and not saved: its SAVE would also save the staged layers without asking.
+export class LayersPendingError extends Error {
+  constructor() {
+    super('Save or cancel the layer changes first.');
+    this.name = 'LayersPendingError';
+  }
+}
+
+const assertNoPendingLayers = (state: RootState) => {
+  if (state.viaExtra.layersPending) {
+    throw new LayersPendingError();
+  }
+};
+
 // Names and icons of layers 0..count-1, as the keyboard reports them
 const readLayerData = async (api: KeyboardAPI, caps: ViaExtraCaps, count: number) => {
   const names: string[] = [];
@@ -179,20 +194,25 @@ export const loadViaExtra =
       if (!caps) {
         return;
       }
+      // Layers staged before the page was reloaded are what the keymap shows too:
+      // GET_LAYER_COUNT gives that count, GET_CAPS may not
+      let pending = false;
+      if (caps.hasLayerEditing) {
+        try {
+          const layerCount = await api.getViaExtraLayerCount();
+          caps.layerCount = layerCount.count;
+          pending = layerCount.pending;
+        } catch (e) {
+          // the count of GET_CAPS stays, pending stays false
+        }
+      }
       const {names: layerNames, icons: layerIcons} = await readLayerData(
         api,
         caps,
         caps.layerCount,
       );
       dispatch(loadViaExtraSuccess({caps, layerNames, layerIcons}));
-      if (caps.hasLayerEditing) {
-        try {
-          const {pending} = await api.getViaExtraLayerCount();
-          dispatch(setLayersPending(pending));
-        } catch (e) {
-          // pending stays false
-        }
-      }
+      dispatch(setLayersPending(pending));
       if (caps.hasMacroNames) {
         try {
           const macroNames: string[] = [];
@@ -218,10 +238,11 @@ export const loadViaExtra =
 
 // Writes the name to the keyboard, saves it, then reads it back so the UI shows
 // what the keyboard really stores (an empty name returns the built-in name).
-// Rejects if the keyboard refuses or the connection fails.
+// Rejects if the keyboard refuses or the connection fails, or with LayersPendingError.
 export const renameLayer =
   (layer: number, name: string): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
+    assertNoPendingLayers(getState());
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.setLayerName(layer, name);
     await saveAll(api, dispatch);
@@ -230,10 +251,12 @@ export const renameLayer =
   };
 
 // Writes a macro's name to the keyboard, saves it, then reads it back.
-// An empty name clears it. Rejects if the keyboard refuses or the connection fails.
+// An empty name clears it. Rejects if the keyboard refuses or the connection fails,
+// or with LayersPendingError.
 export const renameMacro =
   (macro: number, name: string): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
+    assertNoPendingLayers(getState());
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.setMacroName(macro, name);
     await saveAll(api, dispatch);
@@ -242,10 +265,12 @@ export const renameMacro =
   };
 
 // icon 0 restores the layer's default icon. Reads back the icon the keyboard
-// really uses, since the default depends on the layer.
+// really uses, since the default depends on the layer. Rejects with LayersPendingError
+// while layer changes are staged.
 export const changeLayerIcon =
   (layer: number, icon: number): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
+    assertNoPendingLayers(getState());
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.setLayerIcon(layer, icon);
     await saveAll(api, dispatch);
@@ -255,14 +280,15 @@ export const changeLayerIcon =
 
 // Sends the settings to the keyboard, saves them, then reads them back so the
 // screen shows what the keyboard really stores. `dialHoldMs` is null when the hold
-// time must stay as it is (the keyboard can hold a value that SET refuses).
-// Rejects if the keyboard refuses a value or the connection fails.
+// time is unchanged (firmware before spec rev 19 can hold a value that its SET refuses).
+// Rejects if the keyboard refuses a value or the connection fails, or with LayersPendingError.
 export const saveViaExtraSettings =
   (
     screensaverMinutes: number,
     dialHoldMs: number | null,
   ): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
+    assertNoPendingLayers(getState());
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.setViaExtraSetting(
       ViaExtraSetting.SCREENSAVER_IDLE_MINUTES,
@@ -283,6 +309,7 @@ export const resetLayer =
   (layer: number): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
     const state = getState();
+    assertNoPendingLayers(state);
     const caps = state.viaExtra.caps;
     const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
     if (caps?.hasNames) {
@@ -388,7 +415,7 @@ export const getViaExtraBackup = (state: RootState): ViaExtraBackup | undefined 
   const backup: ViaExtraBackup = {};
   if (caps.hasNames) {
     backup.layerNames = layerNames.map((name, i) =>
-      !name || name === BUILTIN_LAYER_NAMES[i] || name === `Layer ${i}` ? '' : name,
+      isBuiltinLayerName(name, i) ? '' : name,
     );
   }
   if (caps.hasIcons) {
@@ -461,6 +488,7 @@ export const restoreViaExtraBackup =
     backup: ViaExtraBackup,
   ): AppThunk<Promise<{restored: boolean; skippedSettings: number}>> =>
   async (dispatch, getState) => {
+    assertNoPendingLayers(getState());
     const caps = getState().viaExtra.caps;
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     const fileSettings = Array.isArray(backup.settings) ? backup.settings : [];

@@ -3,9 +3,8 @@
 // (firmware-ota/js/ota-protocol.js). It needs a transport with
 //   exchange(bytes, timeoutMs) -> Uint8Array(32)   one 32-byte request, one 32-byte reply
 //   probe() -> boolean                             true when the keyboard answers right now
+import {VIA_EXTRA_CMD, VIA_EXTRA_VERSION} from '../via-extra';
 
-export const VIA_EXTRA_CMD = 0xe0;
-export const VIA_EXTRA_VERSION = 1;
 export const REPORT_SIZE = 32;
 
 export const OP = {

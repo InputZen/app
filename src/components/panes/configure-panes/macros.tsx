@@ -17,6 +17,7 @@ import {
 } from '../../../store/macrosSlice';
 import {
   getViaExtraCaps,
+  getViaExtraLayersPending,
   getViaExtraMacroNames,
   renameMacro,
 } from '../../../store/viaExtraSlice';
@@ -39,7 +40,7 @@ const MenuContainer = styled.div`
   padding: 15px 10px 20px 10px;
 `;
 
-// The macro list is split into columns of 16 macros
+// The macro list is split into columns of 32 macros
 const MACROS_PER_COLUMN = 32;
 
 const MacroColumns = styled.div`
@@ -126,6 +127,8 @@ export const Pane: FC = () => {
   const macroCount = useAppSelector(getMacroCount);
   const caps = useAppSelector(getViaExtraCaps);
   const macroNames = useAppSelector(getViaExtraMacroNames);
+  // a name saved now would also save the staged layer changes
+  const layersPending = useAppSelector(getViaExtraLayersPending);
 
   const [selectedMacro, setSelectedMacro] = useState(0);
   const [editingMacro, setEditingMacro] = useState<number | null>(null);
@@ -186,55 +189,57 @@ export const Pane: FC = () => {
     }
   };
 
-  const macroRows = (idx: number) => {
-      const nameable = canName && idx < caps!.macroCount;
-      const name = macroNames[idx];
-      const editing = editingMacro === idx;
-      return (
-        <MacroRow
-          $selected={selectedMacro === idx}
-          onClick={() => setSelectedMacro(idx)}
-          key={idx}
-          style={{borderWidth: 0}}
-        >
-          <MacroRowContent>
-            <MacroNumber>{`M${idx}`}</MacroNumber>
-            {editing ? (
-              <NameInput
-                autoFocus
-                value={draft}
-                maxLength={caps!.macroNameLen}
-                disabled={saving}
-                placeholder={t('Name')}
-                onChange={(e) => setDraft(sanitizeName(e.target.value))}
-                onBlur={() => finishEdit(idx)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    (e.target as HTMLInputElement).blur();
-                  }
-                  if (e.key === 'Escape') {
-                    cancelled.current = true;
-                    (e.target as HTMLInputElement).blur();
-                  }
-                }}
-              />
-            ) : (
-              name && (
-                <MacroName title={name}>{name}</MacroName>
-              )
-            )}
-            {nameable && !editing && (
-              <PencilButton
-                title={t('Edit macro name')}
-                disabled={saving}
-                onClick={() => startEdit(idx)}
-              >
-                <FontAwesomeIcon icon={faPen} />
-              </PencilButton>
-            )}
-          </MacroRowContent>
-        </MacroRow>
-      );
+  const macroRow = (idx: number) => {
+    const nameable = canName && idx < caps!.macroCount;
+    const name = macroNames[idx];
+    const editing = editingMacro === idx;
+    return (
+      <MacroRow
+        $selected={selectedMacro === idx}
+        onClick={() => setSelectedMacro(idx)}
+        key={idx}
+        style={{borderWidth: 0}}
+      >
+        <MacroRowContent>
+          <MacroNumber>{`M${idx}`}</MacroNumber>
+          {editing ? (
+            <NameInput
+              autoFocus
+              value={draft}
+              maxLength={caps!.macroNameLen}
+              disabled={saving}
+              placeholder={t('Name')}
+              onChange={(e) => setDraft(sanitizeName(e.target.value))}
+              onBlur={() => finishEdit(idx)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  (e.target as HTMLInputElement).blur();
+                }
+                if (e.key === 'Escape') {
+                  cancelled.current = true;
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+            />
+          ) : (
+            name && <MacroName title={name}>{name}</MacroName>
+          )}
+          {nameable && !editing && (
+            <PencilButton
+              title={
+                layersPending
+                  ? t('Save or cancel the layer changes first.')
+                  : t('Edit macro name')
+              }
+              disabled={saving || layersPending}
+              onClick={() => startEdit(idx)}
+            >
+              <FontAwesomeIcon icon={faPen} />
+            </PencilButton>
+          )}
+        </MacroRowContent>
+      </MacroRow>
+    );
   };
 
   const columnCount = Math.ceil(macroCount / MACROS_PER_COLUMN);
@@ -248,7 +253,7 @@ export const Pane: FC = () => {
               Math.min(MACROS_PER_COLUMN, macroCount - col * MACROS_PER_COLUMN),
             )
               .fill(0)
-              .map((_, row) => macroRows(col * MACROS_PER_COLUMN + row))}
+              .map((_, row) => macroRow(col * MACROS_PER_COLUMN + row))}
           </MacroColumn>
         ))}
     </MacroColumns>

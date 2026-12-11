@@ -7,9 +7,16 @@
 // input-report handler, so they never reach the app's reply buffer (a stray report there would be taken as the
 // answer to the next normal command). After the keyboard restarts the browser gives a NEW HIDDevice object for it:
 // probe() then switches to that device and listens to it directly.
-import type {OtaTransportLike} from './ota-protocol';
+import {OP, REPORT_SIZE, type OtaTransportLike} from './ota-protocol';
+import {VIA_EXTRA_CMD} from '../via-extra';
 
-const REPORT_SIZE = 32;
+// A reply of the updater (via_extra, ops 0x80..0x86), whichever request it answers
+const isUpdaterReply = (report: Uint8Array) =>
+  report[0] === VIA_EXTRA_CMD && report[2] >= OP.INFO && report[2] <= OP.ABORT;
+
+// The reply starts with the request echoed back (the request header is enough to tell them apart)
+const echoes = (reply: Uint8Array, request: number[]) =>
+  request.slice(0, 8).every((byte, i) => reply[i] === byte);
 const RAW_HID_USAGE_PAGE = 0xff60;
 const RAW_HID_USAGE = 0x61;
 
@@ -35,9 +42,13 @@ export class OtaTransport implements OtaTransportLike {
     this.vendorId = device?.vendorId ?? -1;
     this.productId = device?.productId ?? -1;
     this.removeHandler = hid.addInputReportHandler((message) => {
-      if (!this.pending) return false;
-      this.pending(message.slice(0, REPORT_SIZE));
-      return true;
+      const report = message.slice(0, REPORT_SIZE);
+      if (this.pending) {
+        this.pending(report);
+        return true;
+      }
+      // a late updater reply with nobody waiting: keep it out of the app's reply buffer
+      return isUpdaterReply(report);
     });
   }
 
@@ -74,6 +85,8 @@ export class OtaTransport implements OtaTransportLike {
           reject(new Error('timeout'));
         }, timeoutMs);
         this.pending = (d) => {
+          // a late reply to an earlier request that timed out: drop it and keep waiting
+          if (isUpdaterReply(d) && !echoes(d, bytes)) return;
           clearTimeout(timer);
           this.pending = null;
           resolve(d);

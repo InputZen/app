@@ -1,9 +1,15 @@
 {
-  "latest": "buildbox_via_20261207.uf2",
+  "latest": "buildbox_via_20261211a.uf2",
   "firmware": [
     {
+      "file": "buildbox_via_20261211a.uf2",
+      "version": "FW V261211a",
+      "date": "2026-12-11",
+      "notes": ""
+    },
+    {
       "file": "buildbox_via_20261207.uf2",
-      "version": "FW V261207a",
+      "version": "FW V261207b",
       "date": "2026-12-07",
       "notes": ""
     },
