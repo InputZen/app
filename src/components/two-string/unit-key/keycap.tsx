@@ -1,4 +1,12 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {shallowEqual} from 'react-redux';
 import {TestKeyState} from 'src/types/types';
 import {getDarkenedColor} from 'src/utils/color-math';
@@ -152,16 +160,22 @@ const paintDebugLines = (canvas: HTMLCanvasElement) => {
   context.stroke();
 };
 
+// How much a parent enlarges the keys with a CSS scale() (the BuildBox render
+// goes up to 1.25x). Label bitmaps are drawn at this many times the screen's
+// pixel density, so the browser does not stretch them into a blur.
+export const LabelScaleContext = createContext(1);
+
 const paintKeycapLabel = (
   canvas: HTMLCanvasElement,
   legendColor: string,
   label: any,
+  renderScale: number,
 ) => {
   const context = canvas.getContext('2d');
   if (context == null) {
     return;
   }
-  const dpi = devicePixelRatio;
+  const dpi = devicePixelRatio * renderScale;
   const [canvasWidth, canvasHeight] = [canvas.width, canvas.height];
   canvas.width = canvasWidth * dpi;
   canvas.height = canvasHeight * dpi;
@@ -245,6 +259,7 @@ const paintKeycap = (
   textureHeight: number,
   legendColor: string,
   label: any,
+  renderScale: number,
 ) => {
   const [canvasWidth, canvasHeight] = [
     CSSVarObject.keyWidth,
@@ -274,7 +289,7 @@ const paintKeycap = (
     paintDebugLines(canvas);
   }
 
-  return paintKeycapLabel(canvas, legendColor, label);
+  return paintKeycapLabel(canvas, legendColor, label, renderScale);
 };
 
 export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
@@ -298,6 +313,7 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
   // Hold state for hovered and clicked events
   const [hovered, hover] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const labelScale = useContext(LabelScaleContext);
 
   const redraw = React.useCallback(() => {
     if (
@@ -314,6 +330,7 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
         textureHeight,
         color.t,
         label,
+        labelScale,
       );
       setOverflowsTexture(!!doesOverflow);
     }
@@ -326,12 +343,14 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
     color && color.t,
     color && color.c,
     shouldRotate,
+    labelScale,
   ]);
   useEffect(redraw, [
     label && label.key,
     skipFontCheck,
     color && color.c,
     color && color.t,
+    labelScale,
   ]);
 
   const redrawRef = React.useRef(redraw);

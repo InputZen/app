@@ -29,6 +29,7 @@ import {getSelectedDefinition} from 'src/store/definitionsSlice';
 import {
   isSameMenuLabel,
   onMenuItemRequest,
+  peekRequestedMenuItem,
   takeRequestedMenuItem,
 } from 'src/utils/menu-navigation';
 import {
@@ -210,11 +211,15 @@ export const Pane: React.FC<Props> = (props: any) => {
     label
       ? menus.find((menu) => !menu.isHidden && isSameMenuLabel(menu.label, label))
       : undefined;
+  // Only peek while rendering; the request is consumed after mount
   const [selectedCategory, setSelectedCategory] = useState(
     () =>
-      findMenu(takeRequestedMenuItem(props.viaMenu?.label ?? '')) ||
+      findMenu(peekRequestedMenuItem(props.viaMenu?.label ?? '')) ||
       menus[0] || {label: '', Menu: () => <div />},
   );
+  useEffect(() => {
+    takeRequestedMenuItem(props.viaMenu?.label ?? '');
+  }, []);
   const findMenuRef = useRef(findMenu);
   findMenuRef.current = findMenu;
   useEffect(

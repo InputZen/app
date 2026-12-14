@@ -2,6 +2,7 @@
 // right, dial with its light ring, two red buttons) instead of VIA's generic
 // keyboard case. Keys, dial and selection still go through VIA's own 2D
 // keycap components, so editing works exactly as before.
+import {evalExpr} from '@the-via/pelpi';
 import {KeyColorType} from '@the-via/reader';
 import React, {useCallback, useMemo} from 'react';
 import {shallowEqual} from 'react-redux';
@@ -9,6 +10,7 @@ import {getBasicKeyToByte} from 'src/store/definitionsSlice';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getSelectedKey} from 'src/store/keymapSlice';
 import {getExpressions} from 'src/store/macrosSlice';
+import {getSelectedCustomMenuData} from 'src/store/menusSlice';
 import {getHostKeyboardLayout} from 'src/store/settingsSlice';
 import {getViaExtraMacroNames} from 'src/store/viaExtraSlice';
 import {TestKeyState} from 'src/types/types';
@@ -18,6 +20,7 @@ import {
   KeyboardCanvasProps,
   KeysKeys,
 } from 'src/types/keyboard-rendering';
+import {getMacroKeycodeIndex, isMacroKeycodeByte} from 'src/utils/key';
 import {CSSVarObject, getComboKeyProps} from 'src/utils/keyboard-rendering';
 import {keymapExtras} from 'src/utils/keymap-extras';
 import {
@@ -34,7 +37,7 @@ import {
   getKeysKeys,
   getLabels,
 } from '../../n-links/key-group';
-import {Keycap} from '../unit-key/keycap';
+import {Keycap, LabelScaleContext} from '../unit-key/keycap';
 import {
   BuildBoxGeometry,
   keysBlockHeight,
@@ -165,15 +168,29 @@ const SelectedOutline = styled.div`
 `;
 
 // The definition's menu page for the dial: an item labelled "Knob" inside a
-// keyboard menu (BUILDBOX CONFIGS > Knob in the BuildBox definition)
-const findKnobMenu = (definition: any): MenuTarget | undefined => {
+// keyboard menu (BUILDBOX CONFIGS > Knob in the BuildBox definition).
+// Skips a menu or item hidden by its showIf, as the menu pane does, and finds
+// nothing until the menu values are loaded, so the dial falls back to the
+// encoder keymap instead of opening a page that cannot be shown.
+const findKnobMenu = (
+  definition: any,
+  menuData: Record<string, any> | undefined,
+): MenuTarget | undefined => {
+  if (!menuData) {
+    return undefined;
+  }
+  const isShown = (elem: any) =>
+    !('showIf' in elem) || !!evalExpr(elem.showIf as string, menuData);
   for (const menu of definition?.menus ?? []) {
-    const item =
-      typeof menu === 'object' &&
-      (menu.content ?? []).find(
-        (c: any) =>
-          typeof c?.label === 'string' && isSameMenuLabel(c.label, 'Knob'),
-      );
+    if (typeof menu !== 'object' || !isShown(menu)) {
+      continue;
+    }
+    const item = (menu.content ?? []).find(
+      (c: any) =>
+        typeof c?.label === 'string' &&
+        isSameMenuLabel(c.label, 'Knob') &&
+        isShown(c),
+    );
     if (item) {
       return {menu: menu.label, item: item.label};
     }
@@ -217,6 +234,10 @@ export const BuildBoxKeyboardCanvas: React.FC<
       containerDimensions.width / (width + minPadding * 2),
       containerDimensions.height / (height + minPadding * 2),
     ) || 1;
+  // Keycap labels are bitmaps: when enlarged, draw them at the enlarged size.
+  // Rounded up to 1/8 steps so resizing the window doesn't repaint every key
+  // on each pixel; shrinking needs nothing (the screen density is enough).
+  const labelScale = ratio > 1 ? Math.ceil(ratio * 8) / 8 : 1;
   return (
     <div
       style={{
@@ -226,12 +247,14 @@ export const BuildBoxKeyboardCanvas: React.FC<
         pointerEvents: shouldHide ? 'none' : 'all',
       }}
     >
-      <BuildBoxContent
-        {...rest}
-        keys={placedKeys}
-        width={width}
-        height={height}
-      />
+      <LabelScaleContext.Provider value={labelScale}>
+        <BuildBoxContent
+          {...rest}
+          keys={placedKeys}
+          width={width}
+          height={height}
+        />
+      </LabelScaleContext.Provider>
     </div>
   );
 };
@@ -243,6 +266,7 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
     const macroExpressions = useAppSelector(getExpressions);
     const macros = useAppSelector((state) => state.macros);
     const macroNames = useAppSelector(getViaExtraMacroNames);
+    const customMenuData = useAppSelector(getSelectedCustomMenuData);
     const skipFontCheck = useSkipFontCheck();
     const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
     const hostKeyboardLayout = useAppSelector(getHostKeyboardLayout);
@@ -303,19 +327,25 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
         if (!label || !props.matrixKeycodes[i]) {
           return {name: 'Empty', detail: 'Nothing assigned (KC_NO)'};
         }
+        const keycode = props.matrixKeycodes[i];
+        if (isMacroKeycodeByte(keycode, basicKeyToByte)) {
+          // Macros: the custom name, or "Macro 2" when unnamed, then the
+          // slot ("M2") highlighted next to it and the contents below
+          const slot = getMacroKeycodeIndex(keycode, basicKeyToByte);
+          return {
+            name: (label.macroName && label.label) || `Macro ${slot}`,
+            tag: `M${slot}`,
+            detail: label.macroExpression || '(Empty)',
+          };
+        }
         const name =
-          (label.macroName ? label.label : label.tooltipLabel) ||
+          label.tooltipLabel ||
           label.label ||
           (label.topLabel && `${label.topLabel} ${label.bottomLabel}`) ||
           '';
-        return {
-          name,
-          // "M2": the macro's slot, shown highlighted next to its custom name
-          tag: label.macroName ? label.tooltipLabel?.split(':')[0] : undefined,
-          detail: label.macroExpression,
-        };
+        return {name};
       },
-      [labels, keys, props.matrixKeycodes],
+      [labels, keys, props.matrixKeycodes, basicKeyToByte],
     );
 
     const selectedOutline = useMemo(() => {
@@ -382,7 +412,7 @@ const BuildBoxContent: React.FC<KeyboardCanvasContentProps<React.MouseEvent>> =
     const knobSize = dial.knobUnits * CSSVarObject.keyWidth;
     const dimpleSize = Math.round(knobSize * 0.17);
     const encoderIndex = keys.findIndex((k) => !k.d && k.ei !== undefined);
-    const knobMenu = findKnobMenu(definition);
+    const knobMenu = findKnobMenu(definition, customMenuData || undefined);
     const knobInteractive =
       encoderIndex >= 0 && !!selectable && mode === DisplayMode.Configure;
     const knobPressed =

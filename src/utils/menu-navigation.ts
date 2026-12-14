@@ -38,7 +38,13 @@ export const openConfigureMenu = (target: MenuTarget) => {
   return true;
 };
 
-// Menu pane, on mount: the sub-page requested for this menu, if any
+// Menu pane, while rendering: the sub-page requested for this menu, if any,
+// without consuming it (React may run a render more than once, e.g. in
+// StrictMode or after a suspended mount)
+export const peekRequestedMenuItem = (menuTitle: string) =>
+  pending && sameLabel(pending.menu, menuTitle) ? pending.item : undefined;
+
+// Menu pane, once mounted (in an effect): consume the request
 export const takeRequestedMenuItem = (menuTitle: string) => {
   if (pending && sameLabel(pending.menu, menuTitle)) {
     const {item} = pending;

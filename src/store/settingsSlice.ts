@@ -23,6 +23,10 @@ type SettingsState = Settings & {
 
 const initialState: SettingsState = {
   ...getSettings(),
+  // Keycap theme and render mode are fixed (their dropdowns are disabled in
+  // Settings): a value saved by an earlier version is ignored
+  themeName: 'OLIVIA_DARK',
+  renderMode: '2D',
   isTestMatrixEnabled: false,
   restartRequired: false,
   allowGlobalHotKeys: false,
