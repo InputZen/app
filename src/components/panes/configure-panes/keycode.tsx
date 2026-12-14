@@ -37,6 +37,7 @@ import {
   updateSelectedKey,
 } from 'src/store/keymapSlice';
 import {getMacroCount} from 'src/store/macrosSlice';
+import {getViaExtraMacroNames} from 'src/store/viaExtraSlice';
 import {
   disableGlobalHotKeys,
   enableGlobalHotKeys,
@@ -81,6 +82,33 @@ const Keycode = styled(Button)<{disabled: boolean}>`
 const KeycodeContent = styled.div`
   text-overflow: ellipsis;
   overflow: hidden;
+`;
+
+// BuildBox (via_extra): a named macro shows its name, with the macro number under it
+const MacroNameStack = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+`;
+
+const MacroNameContent = styled.div`
+  font-size: 11px;
+  line-height: 12px;
+  text-align: center;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+`;
+
+const MacroNumber = styled.div`
+  font-size: 9px;
+  line-height: 10px;
+  opacity: 0.6;
 `;
 
 const CustomKeycode = styled(Button)`
@@ -157,6 +185,7 @@ export const KeycodePane: FC = () => {
   const selectedKeyDefinitions = useAppSelector(getSelectedKeyDefinitions);
   const {basicKeyToByte} = useAppSelector(getBasicKeyToByte);
   const macroCount = useAppSelector(getMacroCount);
+  const macroNames = useAppSelector(getViaExtraMacroNames);
   const hostKeyboardLayout = useAppSelector(getHostKeyboardLayout);
   const keycodeLUT = keymapExtras[hostKeyboardLayout]?.keycodeLUT;
 
@@ -298,7 +327,11 @@ export const KeycodePane: FC = () => {
     const {code} = keycode;
     const lutEntry = keycodeLUT && code ? keycodeLUT[code] : undefined;
     const name = lutEntry ? lutEntry.name : keycode.name;
-    const title = lutEntry?.title ?? keycode.title;
+    const macroMatch = /^MACRO\((\d+)\)$/.exec(code);
+    const macroName = macroMatch
+      ? macroNames[Number(macroMatch[1])]?.trim()
+      : undefined;
+    const title = macroName || (lutEntry?.title ?? keycode.title);
     return (
       <Keycode
         key={code}
@@ -307,7 +340,14 @@ export const KeycodePane: FC = () => {
         onMouseOver={() => setMouseOverDesc(title ? `${code}: ${title}` : code)}
         onMouseOut={() => setMouseOverDesc(null)}
       >
-        <KeycodeContent>{name}</KeycodeContent>
+        {macroName ? (
+          <MacroNameStack>
+            <MacroNameContent>{macroName}</MacroNameContent>
+            <MacroNumber>{name}</MacroNumber>
+          </MacroNameStack>
+        ) : (
+          <KeycodeContent>{name}</KeycodeContent>
+        )}
       </Keycode>
     );
   };

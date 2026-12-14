@@ -196,6 +196,7 @@ export const Settings = () => {
               <Label>{t('Keycap Theme')}</Label>
               <Detail>
                 <AccentSelect
+                  isDisabled
                   defaultValue={themeDefaultValue}
                   options={themeSelectOptions}
                   onChange={(option: any) => {
@@ -208,6 +209,7 @@ export const Settings = () => {
               <Label>{t('Render Mode')}</Label>
               <Detail>
                 <AccentSelect
+                  isDisabled
                   defaultValue={renderModeDefaultValue}
                   options={renderModeOptions}
                   onChange={(option: any) => {

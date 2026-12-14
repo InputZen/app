@@ -3,6 +3,7 @@ import {getBasicKeyToByte} from 'src/store/definitionsSlice';
 import {useAppDispatch, useAppSelector} from 'src/store/hooks';
 import {getSelectedKey} from 'src/store/keymapSlice';
 import {getExpressions} from 'src/store/macrosSlice';
+import {getViaExtraMacroNames} from 'src/store/viaExtraSlice';
 import {getHostKeyboardLayout, getSelectedTheme} from 'src/store/settingsSlice';
 import {keymapExtras} from 'src/utils/keymap-extras';
 import {KeyGroupProps, KeysKeys} from 'src/types/keyboard-rendering';
@@ -59,6 +60,7 @@ export const KeyGroup: React.FC<KeyGroupProps<React.MouseEvent>> = (props) => {
   const hostKeyboardLayout = useAppSelector(getHostKeyboardLayout);
   const keycodeLUT = keymapExtras[hostKeyboardLayout]?.keycodeLUT;
   const macros = useAppSelector((state) => state.macros);
+  const macroNames = useAppSelector(getViaExtraMacroNames);
   const {keys, selectedKey: externalSelectedKey} = props;
   const selectedKeyIndex =
     externalSelectedKey === undefined ? selectedKey : externalSelectedKey;
@@ -71,8 +73,15 @@ export const KeyGroup: React.FC<KeyGroupProps<React.MouseEvent>> = (props) => {
     props.onKeycapPointerOver,
   ]);
   const labels = useMemo(() => {
-    return getLabels(props, macroExpressions, basicKeyToByte, byteToKey, keycodeLUT);
-  }, [keys, props.matrixKeycodes, macros, props.definition, keycodeLUT]);
+    return getLabels(
+      props,
+      macroExpressions,
+      basicKeyToByte,
+      byteToKey,
+      keycodeLUT,
+      macroNames,
+    );
+  }, [keys, props.matrixKeycodes, macros, props.definition, keycodeLUT, macroNames]);
   const {width, height} = calculateKeyboardFrameDimensions(keys);
   const elems = useMemo(() => {
     return props.keys.map((k, i) => {

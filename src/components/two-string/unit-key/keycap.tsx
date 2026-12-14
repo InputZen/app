@@ -1,4 +1,12 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {shallowEqual} from 'react-redux';
 import {TestKeyState} from 'src/types/types';
 import {getDarkenedColor} from 'src/utils/color-math';
@@ -22,15 +30,119 @@ import {
 const getMacroData = ({
   macroExpression,
   label,
+  macroName,
 }: {
   macroExpression?: string;
   label: string;
+  macroName?: boolean;
 }) =>
-  label && label.length > 15
+  macroName && macroExpression
+    ? macroExpression
+    : label && label.length > 15
     ? label
     : macroExpression && macroExpression.length
     ? macroExpression
     : null;
+
+// Splits text into lines no wider than maxWidth, breaking inside a word only
+// when the word alone is too wide.
+const wrapText = (
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+) => {
+  const lines: string[] = [];
+  let line = '';
+  const pushWord = (word: string) => {
+    const candidate = line ? `${line} ${word}` : word;
+    if (context.measureText(candidate).width <= maxWidth) {
+      line = candidate;
+      return;
+    }
+    if (line) {
+      lines.push(line);
+      line = '';
+    }
+    if (context.measureText(word).width <= maxWidth) {
+      line = word;
+      return;
+    }
+    // Word wider than the face: break it by characters
+    for (const char of word) {
+      if (line && context.measureText(line + char).width > maxWidth) {
+        lines.push(line);
+        line = '';
+      }
+      line += char;
+    }
+  };
+  text.split(/\s+/).filter(Boolean).forEach(pushWord);
+  if (line) {
+    lines.push(line);
+  }
+  return lines;
+};
+
+// BuildBox labels (macro names, and every key in the BuildBox render): centred,
+// wrapped onto up to 3 lines and shrunk until they fit the keycap face. A "\n"
+// in the text forces a line break. Returns true if the text still doesn't fit.
+const paintFittedLabel = (
+  context: CanvasRenderingContext2D,
+  canvasWidth: number,
+  canvasHeight: number,
+  fontFamily: string,
+  text: string,
+) => {
+  const margin = 2;
+  const maxWidth = canvasWidth - margin * 2;
+  const maxLines = 3;
+  // The BuildBox LCD fits 5 characters per line, so names start at the size
+  // where 5 characters fit and only shrink when a word is longer than that.
+  let fontSize = 13;
+  for (; fontSize > 8; fontSize--) {
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    if (context.measureText('NNNNN').width <= maxWidth) {
+      break;
+    }
+  }
+  let lines: string[] = [];
+  for (; fontSize >= 8; fontSize--) {
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    lines = wrapLines(context, text, maxWidth);
+    // Shrink before splitting a word across lines ("PLAY PAUS E")
+    const wordsFit = text
+      .split(/\s+/)
+      .every((word) => context.measureText(word).width <= maxWidth);
+    if (
+      wordsFit &&
+      lines.length <= maxLines &&
+      lines.length * fontSize * 1.05 <= canvasHeight
+    ) {
+      break;
+    }
+  }
+  const overflows = fontSize < 8;
+  if (overflows) {
+    // Too long even at the smallest size: allow splitting words, then clip
+    fontSize = 8;
+    context.font = `bold ${fontSize}px ${fontFamily}`;
+    lines = wrapLines(context, text, maxWidth).slice(0, maxLines);
+  }
+  const lineHeight = fontSize * 1.05;
+  const top = (canvasHeight - lines.length * lineHeight) / 2;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  lines.forEach((line, i) => {
+    context.fillText(line, canvasWidth / 2, top + lineHeight * (i + 0.5));
+  });
+  return overflows;
+};
+
+const wrapLines = (
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+) => text.split('\n').flatMap((part) => wrapText(context, part, maxWidth));
 
 const paintDebugLines = (canvas: HTMLCanvasElement) => {
   const context = canvas.getContext('2d');
@@ -48,16 +160,22 @@ const paintDebugLines = (canvas: HTMLCanvasElement) => {
   context.stroke();
 };
 
+// How much a parent enlarges the keys with a CSS scale() (the BuildBox render
+// goes up to 1.25x). Label bitmaps are drawn at this many times the screen's
+// pixel density, so the browser does not stretch them into a blur.
+export const LabelScaleContext = createContext(1);
+
 const paintKeycapLabel = (
   canvas: HTMLCanvasElement,
   legendColor: string,
   label: any,
+  renderScale: number,
 ) => {
   const context = canvas.getContext('2d');
   if (context == null) {
     return;
   }
-  const dpi = devicePixelRatio;
+  const dpi = devicePixelRatio * renderScale;
   const [canvasWidth, canvasHeight] = [canvas.width, canvas.height];
   canvas.width = canvasWidth * dpi;
   canvas.height = canvasHeight * dpi;
@@ -84,6 +202,14 @@ const paintKeycapLabel = (
 
   context.fillStyle = legendColor;
   if (label === undefined) {
+  } else if (label.macroName || typeof label.fitText === 'string') {
+    return paintFittedLabel(
+      context,
+      canvasWidth,
+      canvasHeight,
+      fontFamily,
+      label.fitText ?? label.label,
+    );
   } else if (label.topLabel && label.bottomLabel) {
     let fontSize = 16;
     let fontHeight = 0.75 * fontSize;
@@ -133,6 +259,7 @@ const paintKeycap = (
   textureHeight: number,
   legendColor: string,
   label: any,
+  renderScale: number,
 ) => {
   const [canvasWidth, canvasHeight] = [
     CSSVarObject.keyWidth,
@@ -162,7 +289,7 @@ const paintKeycap = (
     paintDebugLines(canvas);
   }
 
-  return paintKeycapLabel(canvas, legendColor, label);
+  return paintKeycapLabel(canvas, legendColor, label, renderScale);
 };
 
 export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
@@ -186,6 +313,7 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
   // Hold state for hovered and clicked events
   const [hovered, hover] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const labelScale = useContext(LabelScaleContext);
 
   const redraw = React.useCallback(() => {
     if (
@@ -202,6 +330,7 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
         textureHeight,
         color.t,
         label,
+        labelScale,
       );
       setOverflowsTexture(!!doesOverflow);
     }
@@ -214,12 +343,14 @@ export const Keycap: React.FC<TwoStringKeycapProps> = React.memo((props) => {
     color && color.t,
     color && color.c,
     shouldRotate,
+    labelScale,
   ]);
   useEffect(redraw, [
     label && label.key,
     skipFontCheck,
     color && color.c,
     color && color.t,
+    labelScale,
   ]);
 
   const redrawRef = React.useRef(redraw);

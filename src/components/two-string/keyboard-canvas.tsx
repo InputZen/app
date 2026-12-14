@@ -12,7 +12,21 @@ import {
 import {Case} from './case';
 import {KeyGroup} from './key-group';
 import {MatrixLines} from './matrix-lines';
+import {BuildBoxKeyboardCanvas} from './buildbox/buildbox-keyboard-canvas';
+import {isBuildBoxDefinition} from './buildbox/buildbox-layout';
+
+// BuildBox gets its own case drawing; every other keyboard (and the Design tab's
+// matrix view) keeps VIA's normal 2D render.
 export const KeyboardCanvas: React.FC<KeyboardCanvasProps<React.MouseEvent>> = (
+  props,
+) =>
+  isBuildBoxDefinition(props.definition) && !props.showMatrix ? (
+    <BuildBoxKeyboardCanvas {...props} fallback={DefaultKeyboardCanvas} />
+  ) : (
+    <DefaultKeyboardCanvas {...props} />
+  );
+
+const DefaultKeyboardCanvas: React.FC<KeyboardCanvasProps<React.MouseEvent>> = (
   props,
 ) => {
   const {containerDimensions, shouldHide, ...otherProps} = props;

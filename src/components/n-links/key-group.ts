@@ -73,6 +73,7 @@ export function getLabels<T>(
   basicKeyToByte: ReturnType<typeof getBasicKeyDict>,
   byteToKey: ReturnType<typeof getByteToKey>,
   keycodeLUT?: Record<string, {name: string; title?: string}>,
+  macroNames?: string[],
 ) {
   return !props.matrixKeycodes.length
     ? []
@@ -85,6 +86,7 @@ export function getLabels<T>(
           basicKeyToByte,
           byteToKey,
           keycodeLUT,
+          macroNames,
         ),
       );
 }

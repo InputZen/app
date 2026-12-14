@@ -170,13 +170,10 @@ export const getShowSliderValuesModeFromStore = (): 'Slider & Show Value' | 'Sli
   return deviceStore.get('settings')?.ShowSliderValuesMode;
 };
 
-export const getRenderModeFromStore = (): '3D' | '2D' => {
-  return deviceStore.get('settings')?.renderMode;
-};
+// Fixed: the Render Mode and Keycap Theme dropdowns are disabled in Settings
+export const getRenderModeFromStore = (): '3D' | '2D' => '2D';
 
-export const getThemeNameFromStore = () => {
-  return deviceStore.get('settings')?.themeName;
-};
+export const getThemeNameFromStore = () => 'OLIVIA_DARK';
 
 export const getSettings = (): Settings => deviceStore.get('settings');
 
