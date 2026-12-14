@@ -13,6 +13,7 @@ import {
   getDialHoldMs,
   getScreensaverMinutes,
   getViaExtraCaps,
+  getViaExtraLayersPending,
   saveViaExtraSettings,
 } from 'src/store/viaExtraSlice';
 import {DIAL_SETTING_HOLD_OPTIONS_MS} from 'src/utils/via-extra';
@@ -91,6 +92,8 @@ export const Pane: FC = () => {
   const storedMinutes = useAppSelector(getScreensaverMinutes);
   const storedHoldMs = useAppSelector(getDialHoldMs);
   const supported = !!caps?.hasSettings;
+  // a save now would also save the staged layer changes
+  const layersPending = useAppSelector(getViaExtraLayersPending);
 
   const [minutes, setMinutes] = useState('');
   const [dialHold, setDialHold] = useState<number | null>(null);
@@ -105,8 +108,8 @@ export const Pane: FC = () => {
     if (storedHoldMs !== null) setDialHold(storedHoldMs);
   }, [storedMinutes, storedHoldMs]);
 
-  // The keyboard can hold a hold time that is not in the list (set on its own screen).
-  // Show it as it is, as an extra choice.
+  // The keyboard can hold a hold time that is not in the list (set on its own screen, in
+  // steps of 100 ms). Show it as it is, as an extra choice.
   const holdOptions = useMemo(() => {
     const extra =
       storedHoldMs !== null && !DIAL_SETTING_HOLD_OPTIONS_MS.includes(storedHoldMs)
@@ -132,7 +135,8 @@ export const Pane: FC = () => {
     setSaving(true);
     setMessage(null);
     try {
-      // A hold time the keyboard would refuse is only sent if the user changed it
+      // The hold time is only sent if the user changed it: firmware before spec rev 19
+      // can hold a value (set on its own screen) that its SET refuses
       await dispatch(
         saveViaExtraSettings(
           minutesValue,
@@ -193,7 +197,7 @@ export const Pane: FC = () => {
           </NarrowRow>
           <SaveRow>
             <AccentButton
-              disabled={!supported || !valid || saving}
+              disabled={!supported || !valid || saving || layersPending}
               onClick={save}
             >
               {t('Save')}
@@ -202,6 +206,9 @@ export const Pane: FC = () => {
           <Messages>
             {!supported && (
               <Label>{t('This keyboard does not support these settings yet.')}</Label>
+            )}
+            {supported && layersPending && (
+              <Label>{t('Save or cancel the layer changes first.')}</Label>
             )}
             {message &&
               (message.ok ? (

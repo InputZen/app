@@ -24,12 +24,16 @@ import {
   getSelectedKeyboardAPI,
 } from 'src/store/devicesSlice';
 import {
+  cancelLayerChanges,
   getViaExtraCaps,
+  getViaExtraLayersPending,
   restoreViaExtraBackup,
   createViaExtraBackup,
   saveLayerChanges,
+  setLayersPending,
   type ViaExtraBackup,
 } from 'src/store/viaExtraSlice';
+import {ViaExtraSetting} from 'src/utils/via-extra';
 import {getExpressions, saveMacros} from 'src/store/macrosSlice';
 import {useTranslation} from 'react-i18next';
 import {getSelectedDefinitionName} from 'src/store/definitionNameSlice';
@@ -111,12 +115,9 @@ export const Pane: FC = () => {
   const macros = useAppSelector((state) => state.macros);
   const expressions = useAppSelector(getExpressions);
   const {basicKeyToByte, byteToKey} = useAppSelector(getBasicKeyToByte);
+  const layersPending = useAppSelector(getViaExtraLayersPending);
 
-  // TODO: improve typing so we can remove this
-  if (!selectedDefinition || !selectedDevice || !api) {
-    return null;
-  }
-
+  // All hooks come before the early return below: React needs the same hooks on every render
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   // A loaded file waits here while the person chooses what to load
@@ -130,6 +131,11 @@ export const Pane: FC = () => {
     macros: true,
     settings: true,
   });
+
+  // TODO: improve typing so we can remove this
+  if (!selectedDefinition || !selectedDevice || !api) {
+    return null;
+  }
 
   const getEncoderValues = async () => {
     const {layouts} = selectedDefinition;
@@ -219,23 +225,18 @@ export const Pane: FC = () => {
             }`,
       );
     }
-
-    /*
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = defaultFilename;
-
-    link.click();
-    URL.revokeObjectURL(url);
-*/
   };
 
   // Loads the chosen parts of a backup file into the keyboard
   const importLayout = async (saveFile: ViaSaveFile, opts: ImportOptions) => {
     setErrorMessage(null);
     setSuccessMessage(null);
+
+    // The load ends with a SAVE, which would also save layer changes the person has not decided on
+    if (layersPending) {
+      setErrorMessage(t('Save or cancel the layer changes first.'));
+      return;
+    }
 
     // A file with more layers than the keyboard has: the keyboard must be able to add them
     const extraLayers = saveFile.layers.length - rawLayers.length;
@@ -280,13 +281,24 @@ export const Pane: FC = () => {
       }
     }
 
+    // Drops layers this load added but did not save, so nothing stays staged behind the screen
+    const dropAddedLayers = async () => {
+      try {
+        await dispatch(cancelLayerChanges());
+      } catch (e) {
+        // the Layers screen still shows Save / Cancel for them
+      }
+    };
+
     if (addLayers) {
       // Add the missing layers; they are saved after the keymap is written into them
       try {
         for (let i = 0; i < extraLayers; i++) {
           await api.addViaExtraLayer();
+          dispatch(setLayersPending(true));
         }
       } catch (e) {
+        await dropAddedLayers();
         setErrorMessage(t('Could not add layers to the keyboard.'));
         return;
       }
@@ -302,14 +314,21 @@ export const Pane: FC = () => {
             getByteForCode(`${deprecatedKeycodes[key] ?? key}`, basicKeyToByte),
           ),
         );
-      // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
-      await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
+      try {
+        // John you drongo, don't trust the compiler, dispatches are totes awaitable for async thunks
+        await dispatch(saveRawKeymapToDevice(keymap, selectedDevice));
+      } catch (e) {
+        if (addLayers) await dropAddedLayers();
+        setErrorMessage(t('Could not write the keymap to the keyboard.'));
+        return;
+      }
     }
 
     if (addLayers) {
       try {
         await dispatch(saveLayerChanges());
       } catch (e) {
+        await dropAddedLayers();
         setErrorMessage(t('Could not save the new layers to the keyboard.'));
         return;
       }
@@ -318,6 +337,7 @@ export const Pane: FC = () => {
     // Names and icons live in the keyboard, not in the keymap: set them last, after
     // any layers were added. A failure here leaves the rest loaded.
     let skippedSettings = 0;
+    let partFailed = false;
     if (saveFile.viaExtra && (opts.layers || opts.macros || opts.settings)) {
       try {
         const result = await dispatch(
@@ -331,6 +351,7 @@ export const Pane: FC = () => {
         );
         skippedSettings = result.skippedSettings;
       } catch (e) {
+        partFailed = true;
         setErrorMessage(
           t(
             'The layout was loaded, but the names and icons could not be saved to the keyboard.',
@@ -340,34 +361,46 @@ export const Pane: FC = () => {
     }
 
     if (opts.keymap && saveFile.encoders) {
-      await Promise.all(
-        saveFile.encoders.map((encoder, id) =>
-          Promise.all(
-            encoder.slice(0, layerCount).map((layer, layerId) =>
-              Promise.all([
-                api.setEncoderValue(
-                  layerId,
-                  id,
-                  false,
-                  getByteForCode(
-                    `${deprecatedKeycodes[layer[0]] ?? layer[0]}`,
-                    basicKeyToByte,
+      try {
+        await Promise.all(
+          saveFile.encoders.map((encoder, id) =>
+            Promise.all(
+              encoder.slice(0, layerCount).map((layer, layerId) =>
+                Promise.all([
+                  api.setEncoderValue(
+                    layerId,
+                    id,
+                    false,
+                    getByteForCode(
+                      `${deprecatedKeycodes[layer[0]] ?? layer[0]}`,
+                      basicKeyToByte,
+                    ),
                   ),
-                ),
-                api.setEncoderValue(
-                  layerId,
-                  id,
-                  true,
-                  getByteForCode(
-                    `${deprecatedKeycodes[layer[1]] ?? layer[1]}`,
-                    basicKeyToByte,
+                  api.setEncoderValue(
+                    layerId,
+                    id,
+                    true,
+                    getByteForCode(
+                      `${deprecatedKeycodes[layer[1]] ?? layer[1]}`,
+                      basicKeyToByte,
+                    ),
                   ),
-                ),
-              ]),
+                ]),
+              ),
             ),
           ),
-        ),
-      );
+        );
+      } catch (e) {
+        partFailed = true;
+        setErrorMessage(
+          t('The layout was loaded, but the encoders could not be written.'),
+        );
+      }
+    }
+
+    // An error above already says what was not loaded
+    if (partFailed) {
+      return;
     }
 
     const parts = [
@@ -518,7 +551,8 @@ export const Pane: FC = () => {
                 </ImportChoices>
                 {importOptions.settings &&
                   pendingFile.saveFile.viaExtra?.settings?.some(
-                    (s) => s.name === 'SHOW_TUTORIAL' && s.value === 1,
+                    (s) =>
+                      s?.id === ViaExtraSetting.SHOW_TUTORIAL && s.value === 1,
                   ) && (
                     <ImportNote>
                       {t(

@@ -1,6 +1,7 @@
 // via_extra: keyboard extension protocol between this web app and the BuildBox firmware.
 // The single source of truth is D:\Claude_Software\buildbox-protocol\PROTOCOL.md
-// (draft v1). Change that spec first, then update the constants here.
+// (protocol v1; the constants here follow spec revision 19). Change that spec first,
+// then update the constants here.
 
 export const VIA_EXTRA_CMD = 0xe0;
 export const VIA_EXTRA_VERSION = 1;
@@ -25,10 +26,12 @@ export const ViaExtraOp = {
   REMOVE_LAYER: 0x72,
 } as const;
 
-// Device settings (PROTOCOL.md section 4a). Values are unsigned 16-bit, big-endian.
+// Device settings the app uses by name (PROTOCOL.md section 4a; the full list is SETTING_NAMES).
+// Values are unsigned 16-bit, big-endian.
 export const ViaExtraSetting = {
   SCREENSAVER_IDLE_MINUTES: 0x01,
   DIAL_SETTING_HOLD_MS: 0x02,
+  SHOW_TUTORIAL: 0x03,
   RGB_ENABLED: 0x10,
   RGB_EFFECT: 0x11,
 } as const;
@@ -91,8 +94,14 @@ export const findRgbEffectOptions = (definition: any): string[] | null => {
   return walk(definition?.menus);
 };
 
-// Values the keyboard accepts for DIAL_SETTING_HOLD_MS
-export const DIAL_SETTING_HOLD_OPTIONS_MS = [1000, 1500, 2000, 2500, 3000];
+// DIAL_SETTING_HOLD_MS: since spec rev 19 the keyboard accepts any multiple of 100 from 500 to 5000
+// (older firmware only 1000, 1500, 2000, 2500 and 3000). The app offers half-second steps.
+export const DIAL_SETTING_HOLD_MIN_MS = 500;
+export const DIAL_SETTING_HOLD_MAX_MS = 5000;
+export const DIAL_SETTING_HOLD_OPTIONS_MS = Array.from(
+  {length: (DIAL_SETTING_HOLD_MAX_MS - DIAL_SETTING_HOLD_MIN_MS) / 500 + 1},
+  (_, i) => DIAL_SETTING_HOLD_MIN_MS + i * 500,
+);
 
 export enum ViaExtraStatus {
   OK = 0x00,
@@ -115,6 +124,11 @@ const FEATURE_LAYER_EDIT = 0x40;
 // The protocol does not say whether a name is custom, so the UI compares the
 // name it reads against this list to tell a custom name from the built-in one.
 export const BUILTIN_LAYER_NAMES = ['Default', 'Media', 'Mouse', 'RGB LED'];
+
+// True when the keyboard shows the built-in name of this layer position: one of the names
+// above, or the firmware's "Layer n" (always English, whatever language the app shows).
+export const isBuiltinLayerName = (name: string | undefined, index: number) =>
+  !name || name === BUILTIN_LAYER_NAMES[index] || name === `Layer ${index}`;
 
 // The name field on the wire is always 16 bytes, whatever name_len is.
 export const VIA_EXTRA_NAME_FIELD_LEN = 16;

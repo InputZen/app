@@ -20,6 +20,7 @@ import {
   saveLayerChanges,
 } from 'src/store/viaExtraSlice';
 import {usbDetect} from 'src/utils/usb-hid';
+import type {KeyboardAPI} from 'src/utils/keyboard-api';
 import {
   OtaClient,
   OtaError,
@@ -183,11 +184,13 @@ export const Pane: FC = () => {
   const lastProgressRef = useRef(0);
   // counts firmware choices, so the answer to an earlier choice cannot replace a later one
   const loadIdRef = useRef(0);
+  // set once an update finished: the app must reload before it uses the keyboard again
+  const doneRef = useRef(false);
 
   // The updater talks to the keyboard through its own client; made on first use
   const getClient = () => {
     if (!clientRef.current) {
-      const hid = (api as any).getHID();
+      const hid = (api as KeyboardAPI).getHID();
       transportRef.current = new OtaTransport(hid);
       clientRef.current = new OtaClient(transportRef.current);
     }
@@ -232,6 +235,11 @@ export const Pane: FC = () => {
       clientRef.current = null;
       transportRef.current = null;
       setOtaBusy(false);
+      // After an update the keyboard came back as a new device that the app does not know yet:
+      // leaving the page reloads the app (at the page the person went to), like "Reload VIA" does.
+      if (doneRef.current) {
+        window.location.reload();
+      }
     };
   }, [api]);
 
@@ -370,13 +378,13 @@ export const Pane: FC = () => {
         await apply(client, transport, file.parsed.size, {onLog: logStep});
       });
       setPhase('done');
+      doneRef.current = true;
       setMessage({
         ok: true,
         text: t('Firmware updated successfully!'),
       });
     } catch (e: any) {
       if (installing) {
-        usbDetect.shouldMonitor = true;
         setPhase('idle');
         setMessage({ok: false, text: String(e?.message ?? e)});
       } else {
@@ -390,6 +398,8 @@ export const Pane: FC = () => {
         });
       }
     } finally {
+      // the app watches plugging and unplugging again, whatever the outcome
+      if (installing) usbDetect.shouldMonitor = true;
       setOtaBusy(false);
       abortRef.current = null;
     }

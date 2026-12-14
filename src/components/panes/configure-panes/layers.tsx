@@ -31,7 +31,7 @@ import {
   resetLayer,
   saveLayerChanges,
 } from 'src/store/viaExtraSlice';
-import {BUILTIN_LAYER_NAMES, sanitizeName} from 'src/utils/via-extra';
+import {isBuiltinLayerName, sanitizeName} from 'src/utils/via-extra';
 import {
   VIA_EXTRA_ICON_GROUPS,
   viaExtraIconUrl,
@@ -364,54 +364,52 @@ const LayerRow: FC<LayerRowProps> = ({
   const iconsDisabled = icon === undefined || !editable;
   // keyboard names: custom unless it equals the built-in name of this layer
   const isCustomName = onKeyboard
-    ? !!name &&
-      name !== BUILTIN_LAYER_NAMES[index] &&
-      name !== `${t('Layer')} ${index}`
+    ? !isBuiltinLayerName(name, index)
     : !!name;
 
   return (
     <NarrowRow>
       <Label>
         <RowContent>
-        <LayerNumber>{index}</LayerNumber>
-        {icon !== undefined && icon > 0 && (
-          <IconTile>
-            <img src={iconUrl(icon)} width={22} height={22} alt="" />
-          </IconTile>
-        )}
-        <NameCell>
-        {editing ? (
-          <NameInput
-            autoFocus
-            value={draft}
-            maxLength={maxLength}
-            disabled={saving}
-            placeholder={
-              onKeyboard ? t('Built-in name') : `${t('Layer')} ${index}`
-            }
-            onChange={(e) =>
-              setDraft(
-                onKeyboard ? sanitizeName(e.target.value) : e.target.value,
+          <LayerNumber>{index}</LayerNumber>
+          {icon !== undefined && icon > 0 && (
+            <IconTile>
+              <img src={iconUrl(icon)} width={22} height={22} alt="" />
+            </IconTile>
+          )}
+          <NameCell>
+            {editing ? (
+              <NameInput
+                autoFocus
+                value={draft}
+                maxLength={maxLength}
+                disabled={saving}
+                placeholder={
+                  onKeyboard ? t('Built-in name') : `${t('Layer')} ${index}`
+                }
+                onChange={(e) =>
+                  setDraft(
+                    onKeyboard ? sanitizeName(e.target.value) : e.target.value,
+                  )
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commit();
+                  if (e.key === 'Escape') setEditing(false);
+                }}
+              />
+            ) : name ? (
+              isCustomName ? (
+                <CustomName>{name}</CustomName>
+              ) : (
+                name
               )
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') commit();
-              if (e.key === 'Escape') setEditing(false);
-            }}
-          />
-        ) : name ? (
-          isCustomName ? (
-            <CustomName>{name}</CustomName>
-          ) : (
-            name
-          )
-        ) : (
-          <DefaultName>{`${t('Layer')} ${index}`}</DefaultName>
-        )}
-        </NameCell>
-        <ActiveSlot>
-          {active && <ActiveBadge>{t('Active')}</ActiveBadge>}
-        </ActiveSlot>
+            ) : (
+              <DefaultName>{`${t('Layer')} ${index}`}</DefaultName>
+            )}
+          </NameCell>
+          <ActiveSlot>
+            {active && <ActiveBadge>{t('Active')}</ActiveBadge>}
+          </ActiveSlot>
         </RowContent>
       </Label>
       <Buttons>
@@ -504,7 +502,7 @@ const LayerRow: FC<LayerRowProps> = ({
       </Buttons>
       {confirmRemove && (
         <RemoveBox>
-          {t('This cannot be reverted')}
+          {t('Layers above move down; layer keys are not renumbered')}
           <CompactButton onClick={onConfirmRemove}>{t('Remove')}</CompactButton>
           <CompactButton onClick={onCancelRemove}>{t('Cancel')}</CompactButton>
         </RemoveBox>
@@ -519,6 +517,12 @@ const PendingButtons = styled.div`
   justify-content: center;
   gap: 6px;
   margin: 6px 0;
+`;
+
+const PendingNote = styled.div`
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--color_label);
 `;
 
 export const Pane: FC = () => {
@@ -631,7 +635,11 @@ export const Pane: FC = () => {
                   name={namesOnKeyboard ? keyboardNames[idx] : names[idx]}
                   maxLength={namesOnKeyboard ? viaExtraCaps!.nameLen : 32}
                   onKeyboard={namesOnKeyboard}
-                  editable={!viaExtraCaps || idx < viaExtraCaps.layerCount}
+                  // while layer changes are staged, a name or icon change would save them too
+                  editable={
+                    !viaExtraCaps ||
+                    (idx < viaExtraCaps.layerCount && !layersPending)
+                  }
                   active={activeLayer === idx}
                   icon={iconsOnKeyboard ? keyboardIcons[idx] : undefined}
                   iconCount={viaExtraCaps?.iconCount ?? 0}
@@ -669,7 +677,11 @@ export const Pane: FC = () => {
             </NarrowRow>
           )}
           {canEditLayers && layersPending && (
-            <PendingButtons>
+            <>
+              <PendingNote>
+                {t('Save or cancel the layer changes before changing names or icons.')}
+              </PendingNote>
+              <PendingButtons>
                 <CompactButton
                   disabled={busy}
                   onClick={() => runLayerEdit(() => dispatch(saveLayerChanges()))}
@@ -684,7 +696,8 @@ export const Pane: FC = () => {
                 >
                   {t('Cancel')}
                 </CompactButton>
-            </PendingButtons>
+              </PendingButtons>
+            </>
           )}
         </Container>
       </LayersPane>
