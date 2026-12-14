@@ -24,7 +24,10 @@ import * as Debug from './configure-panes/debug';
 import * as RotaryEncoder from './configure-panes/custom/satisfaction75';
 import {makeCustomMenus} from './configure-panes/custom/menu-generator';
 import {LayerControl} from './configure-panes/layer-control';
-import {LayerSelector} from '../two-string/buildbox/buildbox-layer-tabs';
+import {
+  LayerSelector,
+  useShowsLayerTabs,
+} from '../two-string/buildbox/buildbox-layer-tabs';
 import {Badge} from './configure-panes/badge';
 import {HostKeyboardLayoutBadge} from './configure-panes/host-keyboard-layout-badge';
 import {AccentButtonLarge} from '../inputs/accent-button';
@@ -94,7 +97,15 @@ function getCustomPanes(customFeatures: CustomFeaturesV2[]) {
   return [];
 }
 
+// The Layers menu is left out where the layer tab strip beside the render replaces it
+// (BuildBox with via_extra layer names); other keyboards keep it for their layer names
 const getRowsForKeyboard = (): typeof Rows => {
+  const showsLayerTabs = useShowsLayerTabs();
+  const rows = getAllRowsForKeyboard();
+  return showsLayerTabs ? rows.filter((row) => row !== Layers) : rows;
+};
+
+const getAllRowsForKeyboard = (): typeof Rows => {
   const showMacros = useAppSelector(getIsMacroFeatureSupported);
   const v3Menus = useAppSelector(getV3MenuComponents);
   const selectedDefinition = useAppSelector(getSelectedDefinition);

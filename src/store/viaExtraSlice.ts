@@ -345,10 +345,17 @@ const refreshLayers =
     await dispatch(reloadKeymapFromDevice());
   };
 
+// Add and remove are saved right away, like every other layer change, so nothing waits for a
+// Save. If the SAVE fails the layer stays staged and the Save / Cancel bar offers to retry.
 export const addLayer = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
   const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
   await api.addViaExtraLayer();
-  await dispatch(refreshLayers());
+  dispatch(setLayersPending(true));
+  try {
+    await saveAll(api, dispatch);
+  } finally {
+    await dispatch(refreshLayers());
+  }
 };
 
 export const removeLayer =
@@ -356,7 +363,12 @@ export const removeLayer =
   async (dispatch, getState) => {
     const api = getSelectedKeyboardAPI(getState()) as KeyboardAPI;
     await api.removeViaExtraLayer(index);
-    await dispatch(refreshLayers());
+    dispatch(setLayersPending(true));
+    try {
+      await saveAll(api, dispatch);
+    } finally {
+      await dispatch(refreshLayers());
+    }
   };
 
 // Writes the staged layers (and every other unsaved via_extra change) to the keyboard

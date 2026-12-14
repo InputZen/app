@@ -529,13 +529,23 @@ const LayerTab: FC<LayerTabProps> = ({
     }
   };
 
+  // Set once the edit is being applied or cancelled, so the field's blur (a click outside, the
+  // field closing) does not apply it again
+  const editDone = useRef(false);
   const startEdit = () => {
     onPickingChange(false);
     setConfirming(false);
     setDraft(name ?? '');
+    editDone.current = false;
     setEditing(true);
   };
+  const cancelEdit = () => {
+    editDone.current = true;
+    setEditing(false);
+  };
   const commit = () => {
+    if (editDone.current) return;
+    editDone.current = true;
     const next = draft.trim();
     if (next === (name ?? '')) {
       setEditing(false);
@@ -544,7 +554,10 @@ const LayerTab: FC<LayerTabProps> = ({
     run(
       () => onRename(next),
       () => setEditing(false),
-    );
+    ).then(() => {
+      // a failed save keeps the field open: let the person try again
+      editDone.current = false;
+    });
   };
 
   const iconsAvailable = icon !== undefined && editable;
@@ -602,32 +615,41 @@ const LayerTab: FC<LayerTabProps> = ({
             placeholder={t('Built-in name')}
             onClick={stop}
             onChange={(e) => setDraft(sanitizeName(e.target.value))}
+            // a click outside the field applies the name, like the check button
+            onBlur={commit}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.key === 'Enter') commit();
-              if (e.key === 'Escape') setEditing(false);
+              if (e.key === 'Escape') cancelEdit();
             }}
           />
-          <TinyButton
-            disabled={saving}
-            title={t('Save')}
-            onClick={(e) => {
-              stop(e);
-              commit();
-            }}
-          >
-            <FontAwesomeIcon icon={faCheck} />
-          </TinyButton>
-          <TinyButton
-            disabled={saving}
-            title={t('Cancel')}
-            onClick={(e) => {
-              stop(e);
-              setEditing(false);
-            }}
-          >
-            <FontAwesomeIcon icon={faXmark} />
-          </TinyButton>
+          <TabTools>
+            <TinyButton
+              disabled={saving}
+              title={t('Save')}
+              aria-label={t('Save')}
+              // keeps the focus in the field, so its blur does not apply the name first
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                stop(e);
+                commit();
+              }}
+            >
+              <FontAwesomeIcon icon={faCheck} />
+            </TinyButton>
+            <TinyButton
+              disabled={saving}
+              title={t('Cancel')}
+              aria-label={t('Cancel')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                stop(e);
+                cancelEdit();
+              }}
+            >
+              <FontAwesomeIcon icon={faXmark} />
+            </TinyButton>
+          </TabTools>
         </>
       ) : confirming ? (
         <>
@@ -917,10 +939,14 @@ export const BuildBoxLayerTabs: FC = () => {
 
 // BuildBox with via_extra layer names: the tab strip; anything else keeps
 // VIA's "LAYER 0 1 2 3" row (other keyboards' renders are too wide for it)
-export const LayerSelector: FC<{fallback: FC}> = ({fallback: Fallback}) => {
+export const useShowsLayerTabs = () => {
   const definition = useAppSelector(getSelectedDefinition);
   const caps = useAppSelector(getViaExtraCaps);
-  return definition && isBuildBoxDefinition(definition) && caps?.hasNames ? (
+  return !!definition && isBuildBoxDefinition(definition) && !!caps?.hasNames;
+};
+
+export const LayerSelector: FC<{fallback: FC}> = ({fallback: Fallback}) => {
+  return useShowsLayerTabs() ? (
     <BuildBoxLayerTabs />
   ) : (
     <Fallback />
