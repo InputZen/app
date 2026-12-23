@@ -1,5 +1,5 @@
 import {useProgress} from '@react-three/drei';
-import {DefinitionVersionMap, KeyColorType} from '@the-via/reader';
+import {DefinitionVersionMap} from '@the-via/reader';
 import React, {useCallback, useEffect, useMemo, useRef} from 'react';
 import {shallowEqual} from 'react-redux';
 import {
@@ -13,11 +13,7 @@ import {
   getLoadProgress,
   updateSelectedKey,
 } from 'src/store/keymapSlice';
-import {
-  getDesignDefinitionVersion,
-  getSelectedTheme,
-} from 'src/store/settingsSlice';
-import {getDarkenedColor} from 'src/utils/color-math';
+import {getDesignDefinitionVersion} from 'src/store/settingsSlice';
 import {OVERRIDE_HID_CHECK} from 'src/utils/override';
 import {useSize} from 'src/utils/use-size';
 import styled from 'styled-components';
@@ -29,7 +25,6 @@ import {Test} from '../n-links/keyboard/test';
 
 const KeyboardBG = styled.div<{
   onClick: () => void;
-  $color: string;
   $visible: boolean;
 }>`
   position: absolute;
@@ -37,10 +32,7 @@ const KeyboardBG = styled.div<{
   right: 0;
   bottom: 0;
   left: 0;
-  background: ${(props) =>
-    `linear-gradient(30deg, rgba(150,150,150,1) 10%,${getDarkenedColor(
-      props.$color,
-    )} 50%, rgba(150,150,150,1) 90%)`};
+  background: var(--bg_canvas);
   opacity: ${(props) => (props.$visible ? 1 : 0)};
 `;
 
@@ -49,9 +41,9 @@ const KeyboardRouteGroup = styled.div<{
 }>`
   position: absolute;
   left: 0;
-  transform: translateX(${(p) => p.$position * 100}vw);
+  transform: translateX(calc(var(--full-width) * ${(p) => p.$position}));
   height: 100%;
-  width: 100vw;
+  width: var(--full-width);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -70,8 +62,6 @@ export const CanvasRouter = () => {
   const localDefinitions = Object.values(useAppSelector(getCustomDefinitions));
   const selectedDefinition = useAppSelector(getSelectedDefinition);
   const definitionVersion = useAppSelector(getDesignDefinitionVersion);
-  const theme = useAppSelector(getSelectedTheme);
-  const accentColor = useMemo(() => theme[KeyColorType.Accent].c, [theme]);
   const showLoader =
     path === '/' && (!selectedDefinition || loadProgress !== 1);
   const versionDefinitions: DefinitionVersionMap[] = useMemo(
@@ -133,7 +123,6 @@ export const CanvasRouter = () => {
           <>
             <KeyboardBG
               onClick={terrainOnClick}
-              $color={accentColor}
               $visible={!hideTerrainBG}
             />
             <KeyboardGroup
@@ -193,7 +182,7 @@ const KeyboardGroup = React.memo((props: any) => {
   const routeX = getRouteX(path);
   const animation = {
     transition: 'transform 0.25s ease-in-out',
-    transform: `translate(${routeX}vw, 0px)`,
+    transform: `translate(calc(var(--full-width) * ${routeX / 100}), 0px)`,
   };
 
   const addTransition = useCallback(() => {

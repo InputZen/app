@@ -1,5 +1,6 @@
 import {FC, KeyboardEvent, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
+import {getUIScale} from 'src/utils/ui-scale';
 import styled, {css} from 'styled-components';
 import {useTranslation} from 'react-i18next';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
@@ -56,6 +57,50 @@ const Strip = styled.div`
   top: 10px;
   width: 290px;
   font-weight: 400;
+
+  /* the tabs sit straight on the canvas, so their colors follow the theme */
+  --tabs_text: #fff;
+  --tabs_text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  --tabs_name: var(--color_label-highlighted);
+  --tabs_name-default: var(--color_label);
+  --tabs_number: ${PURPLE};
+  --tabs_bg: rgba(0, 0, 0, 0.22);
+  --tabs_bg-hover: rgba(0, 0, 0, 0.36);
+  --tabs_bg-selected: var(--bg_menu);
+  --tabs_glow:
+    0 0 6px rgba(255, 255, 255, 0.55), 0 0 16px rgba(255, 255, 255, 0.25);
+  --tabs_tool: #e6e6e6;
+  --tabs_tool-hover: #fff;
+  --tabs_tool-bg: rgba(255, 255, 255, 0.14);
+  --tabs_tool-bg-hover: rgba(255, 255, 255, 0.28);
+  --tabs_add-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --tabs_add-bg: rgba(0, 0, 0, 0.14);
+  --tabs_add-bg-hover: rgba(0, 0, 0, 0.3);
+  --tabs_add-border: rgba(255, 255, 255, 0.85);
+  html[data-keycap-theme='KEYGARDEN'] & {
+    --tabs_name-default: #a0a0a0;
+  }
+  html[data-keycap-theme='KEYGARDEN'][data-theme-mode='light'] & {
+    --tabs_text: #3b3130;
+    --tabs_text-shadow: none;
+    --tabs_name: #2b2524;
+    --tabs_name-default: #5f5452;
+    --tabs_number: #6d28d9;
+    --tabs_bg: rgba(255, 255, 255, 0.32);
+    --tabs_bg-hover: rgba(255, 255, 255, 0.55);
+    --tabs_bg-selected: #fffbfb;
+    --tabs_glow:
+      0 0 8px rgba(255, 255, 255, 0.95), 0 0 18px rgba(255, 255, 255, 0.7),
+      0 2px 6px rgba(70, 50, 45, 0.22);
+    --tabs_tool: #4a3f3d;
+    --tabs_tool-hover: #1d1b1b;
+    --tabs_tool-bg: rgba(70, 50, 45, 0.1);
+    --tabs_tool-bg-hover: rgba(70, 50, 45, 0.22);
+    --tabs_add-shadow: none;
+    --tabs_add-bg: var(--tabs_bg);
+    --tabs_add-bg-hover: var(--tabs_bg-hover);
+    --tabs_add-border: rgba(70, 50, 45, 0.5);
+  }
 `;
 
 const Heading = styled.div`
@@ -64,9 +109,8 @@ const Heading = styled.div`
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #fff;
-  /* stays readable on the light gradient */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  color: var(--tabs_text);
+  text-shadow: var(--tabs_text-shadow);
 `;
 
 const TabList = styled.div`
@@ -86,12 +130,12 @@ const Tab = styled.div<{$selected?: boolean}>`
   border-radius: 8px;
   cursor: pointer;
   outline: none;
-  color: var(--color_label-highlighted);
+  color: var(--tabs_name);
   border: 1px solid transparent;
   transition: background 0.12s ease;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--tabs_bg);
   &:hover {
-    background: rgba(0, 0, 0, 0.36);
+    background: var(--tabs_bg-hover);
   }
   &:focus-visible {
     border-color: ${PURPLE};
@@ -99,14 +143,12 @@ const Tab = styled.div<{$selected?: boolean}>`
   ${(p) =>
     p.$selected &&
     css`
-      background: var(--bg_menu);
+      background: var(--tabs_bg-selected);
       border-color: rgba(255, 255, 255, 0.85);
       /* white LED glow */
-      box-shadow:
-        0 0 6px rgba(255, 255, 255, 0.55),
-        0 0 16px rgba(255, 255, 255, 0.25);
+      box-shadow: var(--tabs_glow);
       &:hover {
-        background: var(--bg_menu);
+        background: var(--tabs_bg-selected);
       }
     `}
 `;
@@ -175,7 +217,7 @@ const NameText = styled.span<{$default: boolean}>`
   font-size: 16px;
   font-style: ${(p) => (p.$default ? 'italic' : 'normal')};
   color: ${(p) =>
-    p.$default ? 'var(--color_label)' : 'var(--color_label-highlighted)'};
+    p.$default ? 'var(--tabs_name-default)' : 'var(--tabs_name)'};
 `;
 
 // Small borderless icon buttons inside a tab
@@ -225,12 +267,12 @@ const TabTools = styled.span`
   align-items: center;
   gap: 3px;
   ${TinyButton} {
-    color: #e6e6e6;
-    background: rgba(255, 255, 255, 0.14);
+    color: var(--tabs_tool);
+    background: var(--tabs_tool-bg);
   }
   ${TinyButton}:hover:not(:disabled) {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.28);
+    color: var(--tabs_tool-hover);
+    background: var(--tabs_tool-bg-hover);
   }
   ${TinyButton}[data-danger='true']:hover:not(:disabled) {
     color: #fff;
@@ -244,7 +286,7 @@ const LayerNumber = styled.span`
   text-align: right;
   font-family: 'Source Code Pro', ui-monospace, monospace;
   font-size: 12px;
-  color: ${PURPLE};
+  color: var(--tabs_number);
 `;
 
 // The layer the keyboard itself is on right now
@@ -287,9 +329,9 @@ const SmallButton = styled.button`
   font-size: 13px;
   border-radius: 4px;
   cursor: pointer;
-  color: var(--color_accent);
+  color: var(--color_accent-text);
   background: var(--bg_outside-accent, transparent);
-  border: 1px solid var(--color_accent);
+  border: 1px solid var(--border_color_accent);
   &:hover:not(:disabled) {
     color: var(--color_inside-accent);
     background: var(--color_accent);
@@ -317,15 +359,15 @@ const AddTab = styled.button`
   height: 34px;
   padding: 0 12px;
   font-size: 14px;
-  color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  background: rgba(0, 0, 0, 0.14);
-  border: 1.5px dashed rgba(255, 255, 255, 0.85);
+  color: var(--tabs_text);
+  text-shadow: var(--tabs_add-shadow);
+  background: var(--tabs_add-bg);
+  border: 1.5px dashed var(--tabs_add-border);
   border-radius: 8px;
   cursor: pointer;
   &:hover:not(:disabled) {
-    background: rgba(0, 0, 0, 0.3);
-    border-color: #fff;
+    background: var(--tabs_add-bg-hover);
+    border-color: var(--tabs_text);
     box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
   }
   &:disabled {
@@ -494,11 +536,15 @@ const LayerTab: FC<LayerTabProps> = ({
       const rect = tabEl.current?.getBoundingClientRect();
       if (!rect) return;
       const margin = 8;
+      const scale = getUIScale();
       setPanelPos({
-        left: rect.right + margin,
+        left: rect.right / scale + margin,
         top: Math.max(
           margin,
-          Math.min(rect.top, window.innerHeight - PANEL_MAX_HEIGHT - margin),
+          Math.min(
+            rect.top / scale,
+            window.innerHeight / scale - PANEL_MAX_HEIGHT - margin,
+          ),
         ),
       });
     };

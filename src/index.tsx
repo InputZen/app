@@ -8,6 +8,7 @@ import {
   getThemeNameFromStore,
 } from './utils/device-store';
 import {THEMES} from './utils/themes';
+import {initUIScale} from './utils/ui-scale';
 
 import i18n from 'i18next';
 import {initReactI18next} from 'react-i18next';
@@ -30,6 +31,8 @@ const {MODE} = import.meta.env;
 
 const elem = document.getElementById('root');
 if (elem) {
+  // before the first render and before any other resize listener
+  initUIScale();
   const root = createRoot(elem);
   root.render(<Root />);
   document.documentElement.dataset['themeMode'] = getThemeModeFromStore();

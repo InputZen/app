@@ -1,8 +1,10 @@
-import {THEMES} from 'src/utils/themes';
+import {DEFAULT_THEME_NAME, THEMES} from 'src/utils/themes';
 
 export const updateCSSVariables = (themeName: keyof typeof THEMES) => {
-  const selectedTheme = THEMES[themeName] || THEMES['OLIVIA_DARK'];
+  const appliedName = THEMES[themeName] ? themeName : DEFAULT_THEME_NAME;
+  const selectedTheme = THEMES[appliedName];
 
+  document.documentElement.dataset.keycapTheme = appliedName;
   document.documentElement.style.setProperty(
     '--color_accent',
     selectedTheme.accent.c,
@@ -10,6 +12,10 @@ export const updateCSSVariables = (themeName: keyof typeof THEMES) => {
   document.documentElement.style.setProperty(
     '--color_inside-accent',
     selectedTheme.accent.t,
+  );
+  document.documentElement.style.setProperty(
+    '--color_accent-darkened',
+    getDarkenedColor(selectedTheme.accent.c),
   );
 };
 

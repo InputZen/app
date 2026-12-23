@@ -56,9 +56,9 @@ const Console = styled.pre`
 
 const ActionButton = styled.button`
   background: var(--bg_menu);
-  border: 1px solid var(--color_accent);
+  border: 1px solid var(--border_color_accent);
   border-radius: 4px;
-  color: var(--color_accent);
+  color: var(--color_accent-text);
   cursor: pointer;
   padding: 0 18px;
 

@@ -14,24 +14,24 @@ const AccentButtonBase = styled.button<AccentButtonProps>`
   outline: none;
   font-size: 20px;
   border-radius: 5px;
-  color: var(--color_accent);
-  border: 1px solid var(--color_accent);
+  color: var(--color_accent-text);
+  border: 1px solid var(--border_color_accent);
   display: inline-block;
   box-sizing: border-box;
   pointer-events: ${(props) => (props.disabled ? 'none' : 'auto')};
   cursor: ${(props) => (props.disabled ? 'not-allowed' : 'pointer')};
 
   &:hover {
-    border: 1px solid var(--color_accent);
+    border: 1px solid var(--border_color_accent);
   }
 `;
 export const AccentButton = styled(AccentButtonBase)`
   background-color: ${(props) =>
     props.disabled ? 'var(--bg_control-disabled)' : 'var(--bg_outside-accent)'};
   color: ${(props) =>
-    props.disabled ? 'var(--bg_control)' : 'var(--color_accent)'};
+    props.disabled ? 'var(--bg_control)' : 'var(--color_accent-text)'};
   border-color: ${(props) =>
-    props.disabled ? 'var(--bg_control)' : 'var(--color_accent)'};
+    props.disabled ? 'var(--bg_control)' : 'var(--border_color_accent)'};
 
   &:hover {
     filter: brightness(0.7);
@@ -47,7 +47,7 @@ export const PrimaryAccentButton = styled(AccentButtonBase)`
   color: ${(props) =>
     props.disabled ? 'var(--bg_control)' : 'var(--color_inside-accent)'};
   border-color: ${(props) =>
-    props.disabled ? 'var(--bg_control)' : 'var(--color_accent)'};
+    props.disabled ? 'var(--bg_control)' : 'var(--border_color_accent)'};
   background-color: ${(props) =>
     props.disabled ? 'transparent' : 'var(--color_accent)'};
   &:hover {

@@ -74,7 +74,8 @@ export const ConfigureFlexCell = styled(SinglePaneFlexCell)`
 
 export const CategoryIconContainer = styled.span<{$selected?: boolean}>`
   position: relative;
-  color: var(--color_inside-accent);
+  color: ${(props) =>
+    props.$selected ? 'var(--color_inside-accent)' : 'var(--color_topbar-icon)'};
   height: 35px;
   cursor: pointer;
   display: flex;
@@ -87,7 +88,7 @@ export const CategoryIconContainer = styled.span<{$selected?: boolean}>`
 
   &:hover {
     color: ${(props) =>
-      props.$selected ? 'var(--color_inside-accent)' : 'var(--color_accent)'};
+      props.$selected ? 'var(--color_inside-accent)' : 'var(--color_accent-text)'};
 
     & .tooltip {
       transform: scale(1) translateX(0px);
@@ -143,7 +144,7 @@ export const SubLabel = styled(Label)`
 `;
 
 export const Detail = styled.span`
-  color: var(--color_accent);
+  color: var(--color_accent-text);
   display: flex;
   align-items: center;
 `;

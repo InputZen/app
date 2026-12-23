@@ -101,8 +101,8 @@ const ActiveBadge = styled.span`
   font-size: 13px;
   line-height: 18px;
   vertical-align: middle;
-  color: var(--color_accent);
-  border: 1px solid var(--color_accent);
+  color: var(--color_accent-text);
+  border: 1px solid var(--border_color_accent);
   border-radius: 10px;
 `;
 
@@ -153,7 +153,7 @@ const RemoveBox = styled.span`
   font-size: 16px;
   line-height: 40px;
   color: var(--color_label-highlighted);
-  border: 1px solid var(--color_accent);
+  border: 1px solid var(--border_color_accent);
   border-radius: 4px;
 `;
 

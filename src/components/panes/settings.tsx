@@ -27,17 +27,15 @@ import {
   getThemeMode,
   toggleThemeMode,
   getThemeName,
-  updateThemeName,
   getRenderMode,
-  updateRenderMode,
   setShowDesignTabConfirmationNotice,
 } from 'src/store/settingsSlice';
 import {AccentSelect} from '../inputs/accent-select';
-import {THEMES} from 'src/utils/themes';
+import {THEME_LABELS} from 'src/utils/themes';
 import {MenuContainer} from './configure-panes/custom/menu-generator';
 import {MenuTooltip} from '../inputs/tooltip';
 import {FontAwesomeIcon} from '@fortawesome/react-fontawesome';
-import {faToolbox} from '@fortawesome/free-solid-svg-icons';
+import {faLock, faToolbox} from '@fortawesome/free-solid-svg-icons';
 import {getSelectedConnectedDevice} from 'src/store/devicesSlice';
 import {ErrorMessage} from '../styled';
 import {webGLIsAvailable} from 'src/utils/test-webgl';
@@ -50,6 +48,28 @@ const Container = styled.div`
   flex-direction: column;
   padding: 0 12px;
 `;
+
+const LockedText = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color_label-highlighted);
+  svg {
+    font-size: 14px;
+    color: var(--color_label);
+  }
+`;
+
+// A setting that is fixed for now: shown as text, not as a control
+const LockedValue: React.FC<React.PropsWithChildren> = ({children}) => {
+  const {t} = useTranslation();
+  return (
+    <LockedText>
+      {children}
+      <FontAwesomeIcon icon={faLock} title={t('Locked')} />
+    </LockedText>
+  );
+};
 
 const DiagnosticContainer = styled(Container)`
   margin-top: 20px;
@@ -86,12 +106,8 @@ export const Settings = () => {
     }
   }, [dispatch, showDesignTabConfirmationNotice]);
 
-  const themeSelectOptions = Object.keys(THEMES).map((k) => ({
-    label: t(k.replaceAll('_', ' ')),
-    value: k,
-  }));
-  const themeDefaultValue = themeSelectOptions.find(
-    (opt) => opt.value === themeName,
+  const themeLabel = t(
+    THEME_LABELS[themeName] ?? themeName.replaceAll('_', ' '),
   );
 
   const ShowSliderModeOptions = webGLIsAvailable
@@ -114,21 +130,6 @@ export const Settings = () => {
     (opt) => opt.value === ShowSliderValuesMode,
   );
 
-  const renderModeOptions = webGLIsAvailable
-    ? [
-        {
-          label: t('2D'),
-          value: '2D',
-        },
-        {
-          label: t('3D'),
-          value: '3D',
-        },
-      ]
-    : [{label: t('2D'), value: '2D'}];
-  const renderModeDefaultValue = renderModeOptions.find(
-    (opt) => opt.value === renderMode,
-  );
   return (
     <Pane>
       <Grid style={{overflow: 'hidden'}}>
@@ -195,27 +196,13 @@ export const Settings = () => {
             <ControlRow>
               <Label>{t('Keycap Theme')}</Label>
               <Detail>
-                <AccentSelect
-                  isDisabled
-                  defaultValue={themeDefaultValue}
-                  options={themeSelectOptions}
-                  onChange={(option: any) => {
-                    option && dispatch(updateThemeName(option.value));
-                  }}
-                />
+                <LockedValue>{themeLabel}</LockedValue>
               </Detail>
             </ControlRow>
             <ControlRow>
               <Label>{t('Render Mode')}</Label>
               <Detail>
-                <AccentSelect
-                  isDisabled
-                  defaultValue={renderModeDefaultValue}
-                  options={renderModeOptions}
-                  onChange={(option: any) => {
-                    option && dispatch(updateRenderMode(option.value));
-                  }}
-                />
+                <LockedValue>{t(renderMode)}</LockedValue>
               </Detail>
             </ControlRow>
             <ControlRow>

@@ -73,7 +73,7 @@ const Keycode = styled(Button)<{disabled: boolean}>`
   position: relative;
   border-radius: 10px;
   &:hover {
-    border-color: var(--color_accent);
+    border-color: var(--border_color_accent);
     transform: translate3d(0, -2px, 0);
   }
   ${(props: any) => props.disabled && `cursor:not-allowed;filter:opacity(50%);`}

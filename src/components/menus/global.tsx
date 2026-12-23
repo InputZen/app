@@ -16,7 +16,7 @@ import {APP_VERSION} from 'src/constants/app-version';
 
 const Container = styled.div`
   position: relative;
-  width: 100vw;
+  width: var(--full-width);
   height: 25px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border_color_cell);
@@ -31,6 +31,9 @@ const showDebugPane = MODE === 'development' || DEBUG_PROD === 'true' || DEV;
 const GlobalContainer = styled(Container)`
   background: var(--bg_outside-accent);
   column-gap: 20px;
+  a:not(:hover) {
+    opacity: var(--topbar_link-opacity);
+  }
 `;
 
 const VersionLabel = styled.span`
@@ -39,7 +42,7 @@ const VersionLabel = styled.span`
   top: 50%;
   transform: translateY(-50%);
   font-size: 14px;
-  color: var(--color_label);
+  color: var(--color_topbar-text);
   user-select: none;
 `;
 
