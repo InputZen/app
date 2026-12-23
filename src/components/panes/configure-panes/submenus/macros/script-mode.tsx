@@ -18,7 +18,7 @@ const TextArea = styled.textarea`
   background: var(--bg_control);
   padding: 5px 10px;
   border-color: var(--border_color_icon);
-  color: var(--color_label);
+  color: var(--color_accent-text);
   width: 100%;
   height: 200px;
   font-size: 16px;
@@ -30,8 +30,8 @@ const TextArea = styled.textarea`
     color: var(--color_label);
   }
   &:focus {
-    color: var(--color_accent);
-    outline-color: var(--color_accent);
+    color: var(--color_accent-text);
+    outline-color: var(--border_color_accent);
   }
 `;
 
@@ -46,12 +46,12 @@ const ToastErrorMessage = styled(ErrorMessage)`
 `;
 
 const Message = styled.div`
-  color: var(--color_accent);
+  color: var(--color_accent-text);
 `;
 
 const Link = styled.a`
   font-size: 18x !important;
-  color: var(--color_accent);
+  color: var(--color_accent-text);
   text-decoration: underline;
 `;
 
@@ -69,6 +69,8 @@ const AutoHeightRow = styled(ControlRow)`
 
 export const ScriptMode: React.FC<{
   macro: string;
+  // unsaved text to start from, instead of the saved macro
+  initialValue?: string;
   protocol: number;
   setUnsavedMacro: (macro: string) => void;
   saveMacros: (val: string) => void;
@@ -76,6 +78,7 @@ export const ScriptMode: React.FC<{
   isDelaySupported: boolean;
 }> = ({
   macro,
+  initialValue,
   protocol,
   setUnsavedMacro,
   saveMacros,
@@ -84,7 +87,9 @@ export const ScriptMode: React.FC<{
 }) => {
   const {t} = useTranslation();
   const trimmedMacro = macro.trimEnd();
-  const [currentValue, setCurrentValue] = React.useState(trimmedMacro);
+  const [currentValue, setCurrentValue] = React.useState(
+    initialValue?.trimEnd() ?? trimmedMacro,
+  );
   const [errorMessage, setErrorMessage] = React.useState<string | undefined>(
     undefined,
   );

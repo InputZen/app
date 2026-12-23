@@ -108,6 +108,29 @@ export const saveMacros =
     }
   };
 
+// Writes one macro and leaves the others exactly as the keyboard has them.
+// Rejects if the keyboard refuses, for example when the macro space is full.
+export const saveMacroSequence =
+  (
+    connectedDevice: ConnectedDevice,
+    macroIndex: number,
+    sequence: RawKeycodeSequence,
+  ): AppThunk<Promise<void>> =>
+  async (dispatch, getState) => {
+    const state = getState();
+    const api = getSelectedKeyboardAPI(state) as KeyboardAPI;
+    const macroApi = getMacroAPI(
+      connectedDevice.protocol,
+      getSelectedKeycodesVersion(state),
+      api,
+    );
+    const ast = state.macros.ast.map((old, i) =>
+      i === macroIndex ? sequence : old,
+    );
+    await macroApi.writeRawKeycodeSequences(ast);
+    dispatch(saveMacrosSuccess({ast}));
+  };
+
 export const getIsMacroFeatureSupported = (state: RootState) =>
   state.macros.isFeatureSupported;
 
