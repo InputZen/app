@@ -12,9 +12,9 @@ export const IconButton = styled.button`
   line-height: initial;
   font-size: initial;
   color: ${(props) =>
-    props.disabled ? 'var(--bg_control)' : 'var(--color_accent)'};
+    props.disabled ? 'var(--bg_control)' : 'var(--color_accent-text)'};
   border-color: ${(props) =>
-    props.disabled ? 'var(--bg_control)' : 'var(--color_accent)'};
+    props.disabled ? 'var(--bg_control)' : 'var(--border_color_accent)'};
   &:disabled {
     cursor: not-allowed;
     border-right: 1px solid var(--border_color_icon);
@@ -25,7 +25,7 @@ export const IconButton = styled.button`
     color: ${(props) =>
       props.disabled ? 'var(--bg_control)' : 'var(--color_inside-accent)'};
     border-color: ${(props) =>
-      props.disabled ? 'var(--bg_control)' : 'var(--color_accent)'};
+      props.disabled ? 'var(--bg_control)' : 'var(--border_color_accent)'};
     border-right: 1px solid var(--border_color_icon);
     background-color: ${(props) =>
       props.disabled ? 'var(--bg_menu)' : 'var(--color_accent)'};
@@ -33,7 +33,7 @@ export const IconButton = styled.button`
 
   svg {
     color: ${(props) =>
-      props.disabled ? 'var(--bg_control)' : 'var(--color_accent)'};
+      props.disabled ? 'var(--bg_control)' : 'var(--color_accent-text)'};
   }
   &:hover {
     svg {
@@ -56,7 +56,7 @@ export const IconButton = styled.button`
 export const IconButtonUnfilledContainer = styled(IconButton)`
   cursor: pointer;
   background: inherit;
-  border: 1px solid var(--color_accent);
+  border: 1px solid var(--border_color_accent);
   width: 30px;
   height: 30px;
   justify-content: center;

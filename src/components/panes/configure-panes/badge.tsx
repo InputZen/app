@@ -33,14 +33,14 @@ const Container = styled.div`
 const KeyboardTitle = styled.label`
   pointer-events: all;
   display: inline-block;
-  background: var(--color_accent);
+  background: var(--bg_badge);
   border-bottom-left-radius: 6px;
   border-bottom-right-radius: 6px;
   font-size: 18px;
   text-transform: uppercase;
   color: var(--color_inside-accent);
   padding: 1px 10px;
-  border: solid 1px var(--bg_control);
+  border: solid 1px var(--border_color_badge);
   border-top: none;
   cursor: pointer;
   transition: all 0.1s ease-out;

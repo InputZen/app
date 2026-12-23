@@ -7,7 +7,7 @@ import {useTranslation} from 'react-i18next';
 
 const Container = styled.div`
   position: absolute;
-  right: 200px;
+  right: 144px;
   font-size: 18px;
 `;
 

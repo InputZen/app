@@ -1,5 +1,6 @@
 import {PropsWithChildren, useEffect, useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
+import {getUIScale} from 'src/utils/ui-scale';
 
 export const Keycap2DTooltip: React.FC<PropsWithChildren> = (props) => {
   const styles = useMemo(
@@ -293,8 +294,8 @@ export const MenuTooltip: React.FC<any> = (props) => {
       const rect = menuItem.getBoundingClientRect();
 
       setPosition({
-        left: rect.right + 10,
-        top: rect.top + rect.height / 2,
+        left: rect.right / getUIScale() + 10,
+        top: (rect.top + rect.height / 2) / getUIScale(),
       });
     };
 

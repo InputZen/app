@@ -15,7 +15,7 @@ const CharacterStreamContainer = styled.div`
   margin: 15px 0px;
   display: inline-block;
   &:focus-within {
-    border-color: var(--color_accent);
+    border-color: var(--border_color_accent);
   }
   border-radius: 4px;
   font-size: 16px;
@@ -53,7 +53,7 @@ export const KeycodeDownLabel = styled(KeycodeSequenceLabel)`
     content: '';
     border-left: 6px solid transparent;
     border-right: 6px solid transparent;
-    border-top: 6px solid var(--color_accent);
+    border-top: 6px solid var(--border_color_accent);
     position: absolute;
     margin-top: 55px;
     width: 0;
@@ -64,7 +64,7 @@ export const SequenceLabelSeparator = styled.div`
   width: 20px;
   display: inline-flex;
   vertical-align: middle;
-  border: 1px solid var(--color_accent);
+  border: 1px solid var(--border_color_accent);
 `;
 
 export const CharacterStreamLabel = styled(KeycodeSequenceLabel)`
@@ -76,7 +76,7 @@ export const CharacterStreamLabel = styled(KeycodeSequenceLabel)`
 `;
 
 export const KeycodePressLabel = styled(KeycodeSequenceLabel)`
-  border-color: var(--color_accent);
+  border-color: var(--border_color_accent);
 `;
 
 export const KeycodeUpLabel = styled(KeycodeSequenceLabel)`
@@ -87,7 +87,7 @@ export const KeycodeUpLabel = styled(KeycodeSequenceLabel)`
     border-color: transparent;
     border-left: 6px solid transparent;
     border-right: 6px solid transparent;
-    border-bottom: 6px solid var(--color_accent);
+    border-bottom: 6px solid var(--border_color_accent);
     position: absolute;
     width: 0;
   }
@@ -114,7 +114,7 @@ export const KeycodeSequenceWait = styled.div`
   box-sizing: border-box;
   border: 2px solid;
   padding: 4px 4px;
-  border-color: var(--color_accent);
+  border-color: var(--border_color_accent);
   border-radius: 2px;
 `;
 export const NumberInput = styled.input.attrs({
@@ -133,7 +133,7 @@ export const NumberInput = styled.input.attrs({
   color: var(--color_label-highlighted);
   margin: 0 5px 0 0;
   &:focus {
-    color: var(--color_accent);
+    color: var(--color_accent-text);
   }
   &::-webkit-inner-spin-button {
     appearance: none;

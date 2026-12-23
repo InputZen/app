@@ -7,7 +7,7 @@ import type {
 import type {PropertiesOfType} from '../types/generic-types';
 import {getSettings, setSettings} from '../utils/device-store';
 import type {RootState} from '.';
-import {THEMES} from 'src/utils/themes';
+import {DEFAULT_THEME_NAME, THEMES} from 'src/utils/themes';
 import {makeSRGBTheme} from 'src/utils/keyboard-rendering';
 import {updateCSSVariables} from 'src/utils/color-math';
 import {webGLIsAvailable} from 'src/utils/test-webgl';
@@ -23,9 +23,9 @@ type SettingsState = Settings & {
 
 const initialState: SettingsState = {
   ...getSettings(),
-  // Keycap theme and render mode are fixed (their dropdowns are disabled in
+  // Keycap theme and render mode are fixed (shown locked in
   // Settings): a value saved by an earlier version is ignored
-  themeName: 'OLIVIA_DARK',
+  themeName: DEFAULT_THEME_NAME,
   renderMode: '2D',
   isTestMatrixEnabled: false,
   restartRequired: false,

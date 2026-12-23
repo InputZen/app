@@ -37,7 +37,7 @@ const PreviousColorOption = styled.div<{$selected: boolean}>`
   }
   transform: ${(props) => (props.$selected ? 'scale(0.8)' : 'scale(0.6)')};
   border-color: ${(props) =>
-    props.$selected ? 'var(--color_accent)' : 'var(--border_color_cell)'};
+    props.$selected ? 'var(--border_color_accent-hover)' : 'var(--border_color_cell)'};
 `;
 
 export const ConnectedColorPalettePicker: React.FC = () => {

@@ -104,7 +104,7 @@ const Buttons = styled.div`
 const Bar = styled.div`
   height: 10px;
   border-radius: 5px;
-  border: 1px solid var(--color_accent);
+  border: 1px solid var(--border_color_accent);
   overflow: hidden;
   margin: 8px 0 4px;
 `;

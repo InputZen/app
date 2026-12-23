@@ -48,7 +48,7 @@ const Container = styled.div`
 const TestPane = styled(Pane)`
   display: flex;
   height: 100%;
-  max-width: 100vw;
+  max-width: var(--full-width);
   flex-direction: column;
 `;
 

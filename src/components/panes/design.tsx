@@ -90,8 +90,8 @@ const Container = styled.div`
 
 const DesignPane = styled(Pane)`
   display: grid;
-  max-width: 100vw;
-  grid-template-columns: 100vw;
+  max-width: var(--full-width);
+  grid-template-columns: var(--full-width);
   grid-template-rows: min-content;
 `;
 

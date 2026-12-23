@@ -9,6 +9,22 @@ export type Theme = {
 
 export const THEMES = {
   ...{
+    // Same keycap colors as Olivia Dark. Its canvas, divider and layer tab
+    // colors are CSS, under html[data-keycap-theme='KEYGARDEN']
+    KEYGARDEN: {
+      alpha: {
+        c: '#363434',
+        t: '#E8C4B8',
+      },
+      mod: {
+        c: '#363434',
+        t: '#E8C4B8',
+      },
+      accent: {
+        c: '#E8C4B8',
+        t: '#363434',
+      },
+    },
     OLIVIA_DARK: {
       alpha: {
         c: '#363434',
@@ -291,4 +307,12 @@ export const THEMES = {
     },
   },
   ...REMOTETHEMES,
+};
+
+// The theme everyone gets for now: shown locked in Settings
+export const DEFAULT_THEME_NAME = 'KEYGARDEN';
+
+// Names shown in Settings when they aren't just the key without underscores
+export const THEME_LABELS: Record<string, string> = {
+  KEYGARDEN: 'KeyGarden Theme',
 };

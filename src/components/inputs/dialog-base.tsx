@@ -17,7 +17,7 @@ export const ModalContainer = styled.div`
   border: 2px solid var(--color_accent);
   min-width: 460px;
   width: max-content;
-  max-width: calc(100vw - 40px);
+  max-width: calc(var(--full-width) - 40px);
   min-height: 170px;
   gap: 20px;
   background-color: var(--bg_menu);
@@ -36,7 +36,7 @@ export const PromptText = styled.div`
   color: var(--color_label);
   font-size: 20px;
   line-height: 1.4;
-  max-width: calc(100vw - 80px);
+  max-width: calc(var(--full-width) - 80px);
   white-space: pre-line;
   text-align: center;
 `;

@@ -9,6 +9,12 @@ html,
 body {
   height: 100%;
 }
+/* Smaller UI on laptop-sized windows, set in utils/ui-scale.ts */
+html {
+  zoom: var(--ui_scale, 1);
+  /* 100vw ignores the zoom above, so use this for the window's full width */
+  --full-width: calc(100vw / var(--ui_scale, 1));
+}
 .configure-tooltip {
   font-size: 20px !important;
   background-color: rgba(255, 255, 255, 0.4);
@@ -66,11 +72,28 @@ a:hover {
   --box-shadow-keycap: inset -1px -1px 0 rgb(0 0 0 / 20%),
     inset 1px 1px 0 rgb(255 255 255 / 20%);
   --box-shadow-keyboard: var(--box-shadow-keycap);
+  /* the accent as text or outline, not as a fill */
+  --color_accent-text: var(--color_accent);
+  --border_color_accent: var(--color_accent);
+  --border_color_accent-hover: var(--color_accent);
+  --color_topbar-icon: var(--color_inside-accent);
+  --topbar_link-opacity: 0.75;
+  /* dropdown tabs at the top right of the canvas */
+  --bg_badge: var(--color_accent);
+  --border_color_badge: var(--bg_control);
+  /* behind the keyboard render */
+  --bg_canvas: linear-gradient(
+    30deg,
+    rgba(150, 150, 150, 1) 10%,
+    var(--color_accent-darkened) 50%,
+    rgba(150, 150, 150, 1) 90%
+  );
 
 }
 
 html[data-theme-mode='dark'] {
   --color_label: var(--color_medium-grey);
+  --color_topbar-text: var(--color_label);
   --color_label-highlighted: var(--color_light-grey);
   --color_error: var(--color_error);
   --border_color_icon: var(--color_medium-grey);
@@ -89,6 +112,7 @@ html[data-theme-mode='dark'] {
 }
 html[data-theme-mode='light'] {
   --color_label: var(--color_medium-grey);
+  --color_topbar-text: var(--color_label);
   --color_label-highlighted: var(--color_light-jet);
   --color_error: var(--color_error);
   --border_color_icon: var(--color_medium-grey);
@@ -106,6 +130,38 @@ html[data-theme-mode='light'] {
   --bg_gradient: linear-gradient(
     var(--color_tinge-light),
     var(--color_warm-white)
+  );
+}
+
+/* KeyGarden theme: calmer canvas and softer dividers */
+html[data-keycap-theme='KEYGARDEN'][data-theme-mode='dark'] {
+  --color_accent-text: var(--color_tinge-light);
+  --border_color_accent: #b9b0ae;
+  --border_color_accent-hover: var(--color_tinge-light);
+  --color_topbar-icon: #d6cdcb;
+  --color_topbar-text: #b9b0ae;
+  --topbar_link-opacity: 1;
+  --bg_badge: var(--color_tinge-light);
+  --bg_canvas: linear-gradient(
+    30deg,
+    rgb(45, 44, 44) 10%,
+    rgb(30, 29, 28) 50%,
+    rgb(23, 21, 21) 90%
+  );
+}
+html[data-keycap-theme='KEYGARDEN'][data-theme-mode='light'] {
+  --border_color_cell: #d9c8c2;
+  /* the peach accent is too pale for text and outlines on light panels */
+  --color_accent-text: #3b3130;
+  --border_color_accent: #a8958f;
+  --border_color_accent-hover: #5f5452;
+  --bg_badge: var(--color_warm-white);
+  --border_color_badge: var(--border_color_cell);
+  --bg_canvas: linear-gradient(
+    30deg,
+    rgb(205, 193, 190) 10%,
+    rgb(221, 212, 208) 50%,
+    rgb(244, 238, 238) 90%
   );
 }
 

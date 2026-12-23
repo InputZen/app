@@ -1,4 +1,5 @@
 import React, {Component, KeyboardEventHandler} from 'react';
+import {getUIScale} from 'src/utils/ui-scale';
 import styled from 'styled-components';
 
 import {
@@ -133,7 +134,7 @@ const ColorHexContainer = styled.div`
 const ColorHexInput = styled.input`
   text-align: center;
   border: none;
-  color: var(--color_accent);
+  color: var(--color_accent-text);
   background: var(--bg_menu);
   font-size: 20px;
   font-weight: 300;
@@ -141,8 +142,8 @@ const ColorHexInput = styled.input`
   width: 100%;
   &:focus {
     outline: none;
-    color: var(--color_accent);
-    border-color: var(--color_accent);
+    color: var(--color_accent-text);
+    border-color: var(--border_color_accent);
   }
 `;
 
@@ -170,7 +171,7 @@ export class ColorPicker extends Component<Props, State> {
       this.state.showPicker &&
       (!state.showPicker || color !== this.props.color)
     ) {
-      const {width, height} = this.ref.getBoundingClientRect();
+      const {offsetWidth: width, offsetHeight: height} = this.ref;
       this.refWidth = width;
       this.refHeight = height;
       const {hue, sat} = this.props.color;
@@ -208,7 +209,9 @@ export class ColorPicker extends Component<Props, State> {
 
   onMouseMove: React.MouseEventHandler = (evt) => {
     if (this.mouseDown) {
-      const {offsetX, offsetY} = evt.nativeEvent;
+      // mouse offsets are in screen pixels, the lens and size in CSS lengths
+      const offsetX = evt.nativeEvent.offsetX / getUIScale();
+      const offsetY = evt.nativeEvent.offsetY / getUIScale();
       const lensTransform = `translate3d(${offsetX - 5}px, ${
         offsetY - 5
       }px, 0)`;
@@ -336,7 +339,7 @@ export class ColorPicker extends Component<Props, State> {
               background: color,
               borderColor: !isSelected
                 ? 'var(--border_color_cell)'
-                : 'var(--color_accent)',
+                : 'var(--border_color_accent-hover)',
             }}
           />
           {this.state.showPicker && (

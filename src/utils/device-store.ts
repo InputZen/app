@@ -7,7 +7,7 @@ import {
   ThemeDefinition,
 } from '@the-via/reader';
 import {TestKeyboardSoundsMode} from 'src/components/void/test-keyboard-sounds';
-import {THEMES} from 'src/utils/themes';
+import {DEFAULT_THEME_NAME, THEMES} from 'src/utils/themes';
 import {Store} from '../shims/via-app-store';
 import type {
   AuthorizedDevice,
@@ -35,7 +35,7 @@ const defaultStoreData = {
     renderMode: '2D' as const,
     themeMode: 'dark' as const,
     designDefinitionVersion: 'v3' as const,
-    themeName: 'OLIVIA_DARK',
+    themeName: DEFAULT_THEME_NAME,
     hostKeyboardLayout: 'keymap_us',
     macroEditor: {
       smartOptimizeEnabled: true,
@@ -170,10 +170,10 @@ export const getShowSliderValuesModeFromStore = (): 'Slider & Show Value' | 'Sli
   return deviceStore.get('settings')?.ShowSliderValuesMode;
 };
 
-// Fixed: the Render Mode and Keycap Theme dropdowns are disabled in Settings
+// Fixed: the Render Mode and Keycap Theme are shown locked in Settings
 export const getRenderModeFromStore = (): '3D' | '2D' => '2D';
 
-export const getThemeNameFromStore = () => 'OLIVIA_DARK';
+export const getThemeNameFromStore = () => DEFAULT_THEME_NAME;
 
 export const getSettings = (): Settings => deviceStore.get('settings');
 

@@ -38,9 +38,9 @@ const Container = styled.div`
   flex-direction: column;
   padding: 16px;
   user-select: text;
-  border-top: 1px solid var(--color_accent);
+  border-top: 1px solid var(--border_color_accent);
   &:last-of-type {
-    border-bottom: 1px solid var(--color_accent);
+    border-bottom: 1px solid var(--border_color_accent);
   }
 `;
 
